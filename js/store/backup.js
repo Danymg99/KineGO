@@ -15,7 +15,7 @@ export const COLECCIONES_DESDE_VERSION = {
  * @returns {object}
  */
 export function exportarRespaldo() {
-  return cargarDatos();
+  return migrar(cargarDatos());
 }
 
 /**
@@ -29,20 +29,31 @@ export function validarRespaldo(objeto) {
     return { valido: false, version: null, errores: ["El respaldo debe ser un objeto JSON válido."] };
   }
 
-  const version = Number(objeto.schemaVersion);
-  if (!Number.isInteger(version) || version < 1 || version > VERSION_ESQUEMA) {
-    errores.push(`schemaVersion no soportado: ${String(objeto.schemaVersion)}.`);
+  const versionCruda = objeto.schemaVersion;
+  const versionValida = typeof versionCruda === "number" && Number.isInteger(versionCruda);
+
+  if (!versionValida || versionCruda < 1 || versionCruda > VERSION_ESQUEMA) {
+    errores.push(`schemaVersion no soportado: ${String(versionCruda)}.`);
   } else {
     for (const [coleccion, versionInicial] of Object.entries(COLECCIONES_DESDE_VERSION)) {
-      if (version >= versionInicial && !Array.isArray(objeto[coleccion])) {
-        errores.push(`Falta la colección "${coleccion}" requerida desde v${versionInicial}.`);
+      if (versionCruda >= versionInicial) {
+        if (!Array.isArray(objeto[coleccion])) {
+          errores.push(`Falta la colección "${coleccion}" requerida desde v${versionInicial}.`);
+        } else {
+          const hayInvalidos = objeto[coleccion].some(
+            (item) => !item || typeof item !== "object" || Array.isArray(item)
+          );
+          if (hayInvalidos) {
+            errores.push(`La colección "${coleccion}" contiene elementos inválidos.`);
+          }
+        }
       }
     }
   }
 
   return {
     valido: errores.length === 0,
-    version: Number.isInteger(version) ? version : null,
+    version: versionValida ? versionCruda : null,
     errores,
   };
 }

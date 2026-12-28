@@ -179,20 +179,24 @@ export function generarId(prefijo = "id") {
  * @returns {object}
  */
 export function crearPaciente(datos = {}) {
+  const entrada = datos && typeof datos === "object" && !Array.isArray(datos) ? datos : {};
   const ahora = fechaHoy();
-  const tarifaNumero = Number(datos.tarifa);
+  const tarifaNumero = Number(entrada.tarifa);
+  const estadoValido = ESTADOS_PACIENTE.some((estado) => estado.codigo === entrada.estado)
+    ? entrada.estado
+    : "activo";
   return {
-    id: datos.id ? String(datos.id) : generarId("pac"),
-    nombre: typeof datos.nombre === "string" ? datos.nombre.trim() : "",
-    telefono: typeof datos.telefono === "string" ? datos.telefono.trim() : "",
-    zona: typeof datos.zona === "string" ? datos.zona.trim() : "",
-    direccion: typeof datos.direccion === "string" ? datos.direccion.trim() : "",
-    diagnostico: typeof datos.diagnostico === "string" ? datos.diagnostico.trim() : "",
-    objetivo: typeof datos.objetivo === "string" ? datos.objetivo.trim() : "",
+    id: entrada.id ? String(entrada.id) : generarId("pac"),
+    nombre: typeof entrada.nombre === "string" ? entrada.nombre.trim() : "",
+    telefono: typeof entrada.telefono === "string" ? entrada.telefono.trim() : "",
+    zona: typeof entrada.zona === "string" ? entrada.zona.trim() : "",
+    direccion: typeof entrada.direccion === "string" ? entrada.direccion.trim() : "",
+    diagnostico: typeof entrada.diagnostico === "string" ? entrada.diagnostico.trim() : "",
+    objetivo: typeof entrada.objetivo === "string" ? entrada.objetivo.trim() : "",
     tarifa: Number.isFinite(tarifaNumero) && tarifaNumero >= 0 ? Math.round(tarifaNumero) : 0,
-    servicio: typeof datos.servicio === "string" ? datos.servicio : "",
-    estado: typeof datos.estado === "string" ? datos.estado : "activo",
-    creadoEn: typeof datos.creadoEn === "string" ? datos.creadoEn : ahora,
+    servicio: typeof entrada.servicio === "string" ? entrada.servicio : "",
+    estado: estadoValido,
+    creadoEn: typeof entrada.creadoEn === "string" ? entrada.creadoEn : ahora,
     actualizadoEn: ahora,
   };
 }
@@ -204,17 +208,18 @@ export function crearPaciente(datos = {}) {
  * @returns {object}
  */
 export function crearValoracion(entrada = {}) {
+  const origen = entrada && typeof entrada === "object" && !Array.isArray(entrada) ? entrada : {};
   const ahora = fechaHoy();
   const datosVariables =
-    entrada.datos && typeof entrada.datos === "object" && !Array.isArray(entrada.datos)
-      ? { ...entrada.datos }
+    origen.datos && typeof origen.datos === "object" && !Array.isArray(origen.datos)
+      ? { ...origen.datos }
       : {};
   return {
-    id: entrada.id ? String(entrada.id) : generarId("val"),
-    pacienteId: typeof entrada.pacienteId === "string" ? entrada.pacienteId : "",
-    servicio: typeof entrada.servicio === "string" ? entrada.servicio : "",
-    fecha: typeof entrada.fecha === "string" ? entrada.fecha : ahora,
+    id: origen.id ? String(origen.id) : generarId("val"),
+    pacienteId: typeof origen.pacienteId === "string" ? origen.pacienteId : "",
+    servicio: typeof origen.servicio === "string" ? origen.servicio : "",
+    fecha: typeof origen.fecha === "string" ? origen.fecha : ahora,
     datos: datosVariables,
-    creadoEn: typeof entrada.creadoEn === "string" ? entrada.creadoEn : ahora,
+    creadoEn: typeof origen.creadoEn === "string" ? origen.creadoEn : ahora,
   };
 }

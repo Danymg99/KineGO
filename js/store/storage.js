@@ -2,6 +2,7 @@
 
 const CLAVE_DATOS = "app_fisio_datos";
 const CLAVE_COPIA_PREVIA = "app_fisio_copia_previa";
+const COLECCIONES_VALIDAS = new Set(["pacientes", "valoraciones"]);
 
 /**
  * Versión actual del esquema de datos persistidos.
@@ -20,29 +21,56 @@ export function datosVacios() {
   };
 }
 
+function esObjetoPlano(valor) {
+  return Boolean(valor) && typeof valor === "object" && !Array.isArray(valor);
+}
+
+function clonarPaciente(paciente) {
+  const clon = { ...paciente };
+  if (typeof clon.servicio !== "string") {
+    clon.servicio = "";
+  }
+  return clon;
+}
+
+function clonarValoracion(valoracion) {
+  const clon = { ...valoracion };
+  if (esObjetoPlano(clon.datos)) {
+    clon.datos = { ...clon.datos };
+  }
+  return clon;
+}
+
 /**
  * Migra un objeto de datos desde una versión anterior (ej. v1) hasta VERSION_ESQUEMA.
+ * No muta el objeto original de entrada.
  * @param {unknown} crudo
  * @returns {{ schemaVersion: number, pacientes: Array<object>, valoraciones: Array<object> }}
  */
 export function migrar(crudo) {
-  if (!crudo || typeof crudo !== "object") {
+  if (!esObjetoPlano(crudo)) {
     return datosVacios();
   }
 
-  const copia = { ...crudo };
-  const version = Number(copia.schemaVersion) || 1;
+  const version = Number(crudo.schemaVersion) || 1;
+  const pacientesCrudos = Array.isArray(crudo.pacientes) ? crudo.pacientes : [];
+  const pacientes = pacientesCrudos.filter(esObjetoPlano).map(clonarPaciente);
 
   if (version < 2) {
-    copia.pacientes = Array.isArray(copia.pacientes) ? copia.pacientes : [];
-    copia.valoraciones = [];
-    copia.schemaVersion = 2;
+    return {
+      schemaVersion: VERSION_ESQUEMA,
+      pacientes,
+      valoraciones: [],
+    };
   }
+
+  const valoracionesCrudas = Array.isArray(crudo.valoraciones) ? crudo.valoraciones : [];
+  const valoraciones = valoracionesCrudas.filter(esObjetoPlano).map(clonarValoracion);
 
   return {
     schemaVersion: VERSION_ESQUEMA,
-    pacientes: Array.isArray(copia.pacientes) ? copia.pacientes : [],
-    valoraciones: Array.isArray(copia.valoraciones) ? copia.valoraciones : [],
+    pacientes,
+    valoraciones,
   };
 }
 
@@ -98,6 +126,9 @@ export function guardarCopiaPrevia(datos) {
  * @returns {Array<object>}
  */
 export function listar(coleccion) {
+  if (!COLECCIONES_VALIDAS.has(coleccion)) {
+    return [];
+  }
   const datos = cargarDatos();
   return Array.isArray(datos[coleccion]) ? datos[coleccion] : [];
 }
@@ -120,13 +151,10 @@ export function obtener(coleccion, id) {
  * @returns {object|null}
  */
 export function guardar(coleccion, item) {
-  if (!item || typeof item !== "object" || !item.id) {
+  if (!COLECCIONES_VALIDAS.has(coleccion) || !esObjetoPlano(item) || !item.id || typeof item.id !== "string") {
     return null;
   }
   const datos = cargarDatos();
-  if (!Array.isArray(datos[coleccion])) {
-    return null;
-  }
   const indice = datos[coleccion].findIndex((actual) => actual && actual.id === item.id);
   if (indice >= 0) {
     datos[coleccion][indice] = item;
@@ -144,10 +172,10 @@ export function guardar(coleccion, item) {
  * @returns {boolean}
  */
 export function eliminar(coleccion, id) {
-  const datos = cargarDatos();
-  if (!Array.isArray(datos[coleccion])) {
+  if (!COLECCIONES_VALIDAS.has(coleccion)) {
     return false;
   }
+  const datos = cargarDatos();
   const longitudInicial = datos[coleccion].length;
   datos[coleccion] = datos[coleccion].filter((item) => item && item.id !== id);
   if (datos[coleccion].length === longitudInicial) {
