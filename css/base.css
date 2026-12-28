@@ -1,0 +1,108 @@
+/* Variables de diseño, reinicio mínimo y estructura móvil base (390px) para APP FISIO. */
+
+:root {
+  --color-primario: #0f766e;
+  --color-primario-oscuro: #115e59;
+  --color-primario-suave: #e6f4f2;
+  --color-fondo: #f4f7f7;
+  --color-superficie: #ffffff;
+  --color-texto: #132221;
+  --color-texto-suave: #526665;
+  --color-borde: #d7e2e1;
+  --color-peligro: #b91c1c;
+  --color-peligro-suave: #fee2e2;
+  --color-exito: #15803d;
+  --color-exito-suave: #dcfce7;
+  --color-alerta: #b45309;
+  --color-alerta-suave: #fef3c7;
+
+  --espacio-xs: 0.25rem;
+  --espacio-sm: 0.5rem;
+  --espacio-md: 1rem;
+  --espacio-lg: 1.25rem;
+  --espacio-xl: 1.5rem;
+
+  --radio-sm: 0.5rem;
+  --radio-md: 0.75rem;
+  --radio-lg: 1rem;
+  --sombra-sm: 0 1px 3px rgba(19, 34, 33, 0.08);
+
+  --ancho-movil: 390px;
+  --alto-header: 3.75rem;
+  --alto-nav: 4.25rem;
+  --fuente-base: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-family: var(--fuente-base);
+  font-size: 16px;
+  color: var(--color-texto);
+  background-color: var(--color-fondo);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background-color: var(--color-fondo);
+}
+
+h1,
+h2,
+h3,
+h4,
+p {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-primario);
+  outline-offset: 2px;
+}
+
+.app-shell {
+  min-height: 100dvh;
+  max-width: var(--ancho-movil);
+  margin: 0 auto;
+  background-color: var(--color-fondo);
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+.app-main {
+  flex: 1;
+  padding: var(--espacio-md);
+  padding-bottom: calc(var(--alto-nav) + env(safe-area-inset-bottom, 0px) + var(--espacio-lg));
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

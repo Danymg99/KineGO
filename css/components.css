@@ -1,0 +1,166 @@
+/* Componentes reutilizables de interfaz móvil para APP FISIO. */
+
+.header-app {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  min-height: var(--alto-header);
+  padding: calc(env(safe-area-inset-top, 0px) + var(--espacio-sm)) var(--espacio-md) var(--espacio-sm);
+  background-color: var(--color-superficie);
+  border-bottom: 1px solid var(--color-borde);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-sm);
+}
+
+.header-app__marca {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.header-app__subtitulo {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-primario);
+}
+
+.header-app__titulo {
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.nav-bottom {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: var(--ancho-movil);
+  min-height: var(--alto-nav);
+  padding: var(--espacio-xs) var(--espacio-sm) calc(env(safe-area-inset-bottom, 0px) + var(--espacio-xs));
+  background-color: var(--color-superficie);
+  border-top: 1px solid var(--color-borde);
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  z-index: 20;
+}
+
+.nav-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.125rem;
+  border-radius: var(--radio-sm);
+  color: var(--color-texto-suave);
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: var(--espacio-xs);
+  min-height: 3rem;
+}
+
+.nav-item__icono {
+  font-size: 1.125rem;
+  line-height: 1;
+}
+
+.nav-item.is-active {
+  color: var(--color-primario);
+  background-color: var(--color-primario-suave);
+}
+
+.card {
+  background-color: var(--color-superficie);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-md);
+  padding: var(--espacio-md);
+  box-shadow: var(--sombra-sm);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espacio-sm);
+  min-height: 2.75rem;
+  padding: 0 var(--espacio-md);
+  border-radius: var(--radio-sm);
+  border: 1px solid transparent;
+  font-weight: 600;
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+
+.btn-primary {
+  background-color: var(--color-primario);
+  color: #ffffff;
+}
+
+.btn-primary:hover {
+  background-color: var(--color-primario-oscuro);
+}
+
+.btn-secondary {
+  background-color: var(--color-superficie);
+  color: var(--color-texto);
+  border-color: var(--color-borde);
+}
+
+.btn-danger {
+  background-color: var(--color-peligro-suave);
+  color: var(--color-peligro);
+  border-color: #fecaca;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  background-color: var(--color-primario-suave);
+  color: var(--color-primario-oscuro);
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-xs);
+}
+
+.form-label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-texto);
+}
+
+.input,
+.select,
+.textarea {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.625rem 0.75rem;
+  background-color: var(--color-superficie);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-sm);
+}
+
+.textarea {
+  min-height: 5.5rem;
+  resize: vertical;
+}
+
+.empty-state {
+  text-align: center;
+  padding: var(--espacio-xl) var(--espacio-md);
+  color: var(--color-texto-suave);
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-sm);
+}

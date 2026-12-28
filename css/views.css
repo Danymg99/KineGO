@@ -1,0 +1,36 @@
+/* Estilos de distribución específicos para las vistas de APP FISIO. */
+
+.view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-md);
+}
+
+.view-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-sm);
+}
+
+.view-title {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.view-subtitle {
+  font-size: 0.875rem;
+  color: var(--color-texto-suave);
+  line-height: 1.4;
+}
+
+.view-placeholder {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-sm);
+}
+
+.view-grid {
+  display: grid;
+  gap: var(--espacio-sm);
+}

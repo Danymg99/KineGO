@@ -1,0 +1,44 @@
+<!-- Estructura principal de la PWA móvil-primero APP FISIO (es-CO, COP). -->
+<!DOCTYPE html>
+<html lang="es-CO">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0f766e">
+  <meta name="description" content="Gestión móvil de pacientes, valoraciones y finanzas para fisioterapia y entrenamiento a domicilio en Barranquilla.">
+  <title>APP FISIO</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/views.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="header-app">
+      <div class="header-app__marca">
+        <span class="header-app__subtitulo">APP FISIO</span>
+        <h1 class="header-app__titulo" id="app-titulo">Inicio</h1>
+      </div>
+    </header>
+
+    <main class="app-main" id="app" tabindex="-1"></main>
+
+    <nav class="nav-bottom" aria-label="Navegación principal">
+      <a class="nav-item" href="#inicio" data-nav="inicio">
+        <span class="nav-item__icono" aria-hidden="true">⌂</span>
+        <span class="nav-item__texto">Inicio</span>
+      </a>
+      <a class="nav-item" href="#pacientes" data-nav="pacientes">
+        <span class="nav-item__icono" aria-hidden="true">◎</span>
+        <span class="nav-item__texto">Pacientes</span>
+      </a>
+      <a class="nav-item" href="#finanzas" data-nav="finanzas">
+        <span class="nav-item__icono" aria-hidden="true">$</span>
+        <span class="nav-item__texto">Finanzas</span>
+      </a>
+    </nav>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

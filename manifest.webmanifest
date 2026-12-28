@@ -1,0 +1,11 @@
+{
+  "name": "APP FISIO",
+  "short_name": "APP FISIO",
+  "description": "Aplicación web progresiva para gestión de fisioterapia y entrenamiento a domicilio en Barranquilla.",
+  "lang": "es-CO",
+  "start_url": "./index.html#inicio",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4f7f7",
+  "theme_color": "#0f766e"
+}
