@@ -2,19 +2,36 @@
 
 :root {
   --color-primario: #0f766e;
-  --color-primario-oscuro: #115e59;
-  --color-primario-suave: #e6f4f2;
-  --color-fondo: #f4f7f7;
+  --color-primario-oscuro: #0b5a54;
+  --color-primario-suave: #dff2f0;
+  --color-fondo: #eff4f4;
   --color-superficie: #ffffff;
-  --color-texto: #132221;
-  --color-texto-suave: #526665;
-  --color-borde: #d7e2e1;
+  --color-superficie-alt: #f7fafa;
+  --color-texto: #0d1d1c;
+  --color-texto-suave: #3d5250;
+  --color-borde: #c2d1cf;
+  --color-borde-fuerte: #95aba8;
+
   --color-peligro: #b91c1c;
+  --color-peligro-oscuro: #991b1b;
   --color-peligro-suave: #fee2e2;
-  --color-exito: #15803d;
+  --color-peligro-borde: #f5b3b3;
+
+  --color-exito: #14532d;
   --color-exito-suave: #dcfce7;
-  --color-alerta: #b45309;
+  --color-exito-borde: #86efac;
+
+  --color-alerta: #92400e;
   --color-alerta-suave: #fef3c7;
+  --color-alerta-borde: #fcd34d;
+
+  --color-info: #1e40af;
+  --color-info-suave: #dbeafe;
+  --color-info-borde: #93c5fd;
+
+  --color-neutro-texto: #334155;
+  --color-neutro-suave: #e2e8f0;
+  --color-neutro-borde: #cbd5e1;
 
   --espacio-xs: 0.25rem;
   --espacio-sm: 0.5rem;
@@ -25,11 +42,14 @@
   --radio-sm: 0.5rem;
   --radio-md: 0.75rem;
   --radio-lg: 1rem;
-  --sombra-sm: 0 1px 3px rgba(19, 34, 33, 0.08);
+  --radio-pill: 999px;
+
+  --sombra-sm: 0 1px 3px rgba(13, 29, 28, 0.1);
+  --sombra-md: 0 2px 8px rgba(13, 29, 28, 0.12);
 
   --ancho-movil: 390px;
   --alto-header: 3.75rem;
-  --alto-nav: 4.25rem;
+  --alto-nav: 4.5rem;
   --fuente-base: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
@@ -45,12 +65,15 @@ html {
   color: var(--color-texto);
   background-color: var(--color-fondo);
   -webkit-text-size-adjust: 100%;
+  overflow-x: hidden;
 }
 
 body {
   margin: 0;
   min-height: 100dvh;
   background-color: var(--color-fondo);
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: rgba(15, 118, 110, 0.15);
 }
 
 h1,
@@ -75,22 +98,26 @@ textarea {
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-primario);
+  outline: 3px solid var(--color-primario);
   outline-offset: 2px;
 }
 
 .app-shell {
   min-height: 100dvh;
+  width: 100%;
   max-width: var(--ancho-movil);
   margin: 0 auto;
   background-color: var(--color-fondo);
   display: flex;
   flex-direction: column;
   position: relative;
+  overflow-x: hidden;
 }
 
 .app-main {
   flex: 1;
+  width: 100%;
+  min-width: 0;
   padding: var(--espacio-md);
   padding-bottom: calc(var(--alto-nav) + env(safe-area-inset-bottom, 0px) + var(--espacio-lg));
 }
