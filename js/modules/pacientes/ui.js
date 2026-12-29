@@ -27,6 +27,9 @@ export function claseBadgeServicio(codigo) {
   if (codigo === "acondicionamiento") {
     return "badge--acondicionamiento";
   }
+  if (codigo === "masajes") {
+    return "badge--masajes";
+  }
   return "badge--sin-definir";
 }
 
@@ -54,7 +57,8 @@ export function limpiarTelefonoHref(telefono) {
   if (!telefono) {
     return "";
   }
-  return String(telefono).replace(/[^+\d]/g, "");
+  const limpio = String(telefono).replace(/[^+\d]/g, "");
+  return /\d/.test(limpio) ? limpio : "";
 }
 
 /**
@@ -105,7 +109,7 @@ export function htmlTarjetasPacientes(pacientesFiltrados, filtros) {
 
   return pacientesFiltrados
     .map((paciente) => {
-      const id = encodeURIComponent(String(paciente.id || ""));
+      const id = escapar(encodeURIComponent(String(paciente.id || "")));
       const nombre = escapar(paciente.nombre || "Sin nombre");
       const estadoCodigo = paciente.estado || "activo";
       const estadoEtiqueta = escapar(etiquetaDeEstado(estadoCodigo));
@@ -210,7 +214,7 @@ export function htmlFormularioPaciente(paciente, error = "") {
   };
 
   const rutaCancelar = esEdicion
-    ? `#pacientes/${encodeURIComponent(String(paciente.id))}`
+    ? `#pacientes/${escapar(encodeURIComponent(String(paciente.id)))}`
     : "#pacientes";
 
   const opcionesServicio = [
@@ -242,7 +246,7 @@ export function htmlFormularioPaciente(paciente, error = "") {
       </div>
 
       <form
-        class="card"
+        class="card form-stack"
         data-paciente-form
         data-paciente-id="${esEdicion ? escapar(paciente.id) : ""}"
         novalidate
@@ -250,7 +254,7 @@ export function htmlFormularioPaciente(paciente, error = "") {
         ${errorHtml}
 
         <div class="form-group">
-          <label class="form-label" for="pac-nombre">Nombre completo *</label>
+          <label class="form-label" for="pac-nombre">Nombre completo <span aria-hidden="true">*</span></label>
           <input
             id="pac-nombre"
             name="nombre"
@@ -258,6 +262,7 @@ export function htmlFormularioPaciente(paciente, error = "") {
             type="text"
             value="${escapar(valores.nombre)}"
             placeholder="Ej. María Pérez"
+            autocomplete="name"
             required
           >
         </div>
@@ -271,6 +276,7 @@ export function htmlFormularioPaciente(paciente, error = "") {
             type="tel"
             value="${escapar(valores.telefono)}"
             placeholder="Ej. 300 123 4567"
+            autocomplete="tel"
           >
         </div>
 
@@ -295,6 +301,7 @@ export function htmlFormularioPaciente(paciente, error = "") {
             type="text"
             value="${escapar(valores.direccion)}"
             placeholder="Dirección de atención a domicilio"
+            autocomplete="street-address"
           >
         </div>
 
@@ -364,7 +371,7 @@ export function htmlFormularioPaciente(paciente, error = "") {
  * @returns {string}
  */
 export function htmlFichaPaciente(paciente) {
-  const idRuta = encodeURIComponent(String(paciente.id || ""));
+  const idRuta = escapar(encodeURIComponent(String(paciente.id || "")));
   const nombre = escapar(paciente.nombre || "Sin nombre");
   const estadoCodigo = paciente.estado || "activo";
   const estadoEtiqueta = escapar(etiquetaDeEstado(estadoCodigo));
@@ -373,7 +380,7 @@ export function htmlFichaPaciente(paciente) {
   const tarifa = escapar(formatearCOP(paciente.tarifa));
   const telefonoLimpio = limpiarTelefonoHref(paciente.telefono);
   const telefonoHtml = telefonoLimpio
-    ? `<a href="tel:${escapar(telefonoLimpio)}">${escapar(paciente.telefono)}</a>`
+    ? `<a class="ficha-telefono" href="tel:${escapar(telefonoLimpio)}">${escapar(paciente.telefono)}</a>`
     : escapar(paciente.telefono || "No registrado");
 
   return `
@@ -388,42 +395,45 @@ export function htmlFichaPaciente(paciente) {
 
       <div class="card ficha-datos">
         <div class="ficha-dato">
-          <strong>Teléfono</strong>
-          <span>${telefonoHtml}</span>
+          <span class="ficha-dato__label">Teléfono</span>
+          <span class="ficha-dato__valor">${telefonoHtml}</span>
         </div>
         <div class="ficha-dato">
-          <strong>Zona / Barrio</strong>
-          <span>${escapar(paciente.zona || "No registrada")}</span>
+          <span class="ficha-dato__label">Zona / Barrio</span>
+          <span class="ficha-dato__valor">${escapar(paciente.zona || "No registrada")}</span>
         </div>
         <div class="ficha-dato">
-          <strong>Dirección</strong>
-          <span>${escapar(paciente.direccion || "No registrada")}</span>
+          <span class="ficha-dato__label">Dirección</span>
+          <span class="ficha-dato__valor">${escapar(paciente.direccion || "No registrada")}</span>
         </div>
         <div class="ficha-dato">
-          <strong>Tarifa por sesión</strong>
-          <span>${tarifa}</span>
+          <span class="ficha-dato__label">Tarifa por sesión</span>
+          <span class="ficha-dato__valor">${tarifa}</span>
         </div>
         <div class="ficha-dato">
-          <strong>Diagnóstico</strong>
-          <span>${escapar(paciente.diagnostico || "No registrado")}</span>
+          <span class="ficha-dato__label">Diagnóstico</span>
+          <span class="ficha-dato__valor">${escapar(paciente.diagnostico || "No registrado")}</span>
         </div>
         <div class="ficha-dato">
-          <strong>Objetivo</strong>
-          <span>${escapar(paciente.objetivo || "No registrado")}</span>
+          <span class="ficha-dato__label">Objetivo</span>
+          <span class="ficha-dato__valor">${escapar(paciente.objetivo || "No registrado")}</span>
         </div>
       </div>
 
       <div class="acciones-fila">
         <a class="btn btn-primary" href="#pacientes/${idRuta}/editar">Editar</a>
         <a class="btn btn-secondary" href="#pacientes">Volver a lista</a>
-        <button
-          type="button"
-          class="btn btn-danger btn-sm"
-          data-paciente-eliminar="${escapar(paciente.id)}"
-        >Eliminar</button>
       </div>
 
       ${htmlBloqueValoraciones(paciente)}
+
+      <div class="zona-peligro">
+        <button
+          type="button"
+          class="btn btn-danger btn-block"
+          data-paciente-eliminar="${escapar(paciente.id)}"
+        >Eliminar paciente</button>
+      </div>
     </section>
   `;
 }

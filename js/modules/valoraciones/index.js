@@ -43,8 +43,15 @@ function ordenarValoraciones(lista) {
  * @returns {string}
  */
 function resumenValoracion(valoracion) {
-  const datos = valoracion && typeof valoracion.datos === "object" ? valoracion.datos : {};
-  const campos = servicioValido(valoracion.servicio) ? CAMPOS_VALORACION[valoracion.servicio] : [];
+  const datos =
+    valoracion &&
+    valoracion.datos &&
+    typeof valoracion.datos === "object" &&
+    !Array.isArray(valoracion.datos)
+      ? valoracion.datos
+      : {};
+  const servicio = valoracion && typeof valoracion.servicio === "string" ? valoracion.servicio : "";
+  const campos = servicioValido(servicio) ? CAMPOS_VALORACION[servicio] : [];
 
   let texto = "";
   for (const campo of campos) {
@@ -162,12 +169,12 @@ export function htmlBloqueValoraciones(paciente) {
             const resumen = resumenValoracion(valoracion);
             return `
               <article class="valoracion-item">
-                <div class="valoracion-item__cabecera">
+                <div class="valoracion-item__header">
                   <strong>${fechaEsc}</strong>
                   <span class="${badgeClase}">${badgeTexto}</span>
                 </div>
                 <p class="valoracion-item__resumen">${resumen}</p>
-                <div class="acciones-fila">
+                <div class="valoracion-item__acciones">
                   <a class="btn btn-secondary btn-sm" href="${hrefEditar}">Editar</a>
                   <button
                     type="button"
@@ -183,12 +190,12 @@ export function htmlBloqueValoraciones(paciente) {
           .join("");
 
   return `
-    <section class="card" aria-label="Valoraciones del paciente">
+    <section class="card form-stack" aria-label="Valoraciones del paciente">
       <div class="view-header">
         <h3>Valoraciones</h3>
       </div>
       ${accionSuperiorHtml}
-      <div class="valoraciones-lista">
+      <div class="valoracion-lista">
         ${historialHtml}
       </div>
     </section>
@@ -364,17 +371,42 @@ function manejarSubmitValoracion(event) {
 
   mostrarErroresFormulario(form, {});
 
-  const entrada = {
-    pacienteId: resultado.pacienteId,
-    servicio: resultado.servicio,
-    fecha: resultado.fecha,
-    datos: resultado.datos,
-  };
+  let entrada;
   if (resultado.valoracionId) {
-    entrada.id = resultado.valoracionId;
-  }
-  if (resultado.creadoEn) {
-    entrada.creadoEn = resultado.creadoEn;
+    const existente = obtener("valoraciones", resultado.valoracionId);
+    if (!existente) {
+      mostrarErroresFormulario(form, {
+        _general: "La valoración ya no existe o fue eliminada.",
+      });
+      return;
+    }
+    if (!obtener("pacientes", existente.pacienteId)) {
+      mostrarErroresFormulario(form, {
+        _general: "El paciente asociado ya no existe.",
+      });
+      return;
+    }
+    entrada = {
+      id: existente.id,
+      pacienteId: existente.pacienteId,
+      servicio: existente.servicio,
+      creadoEn: existente.creadoEn,
+      fecha: resultado.fecha,
+      datos: resultado.datos,
+    };
+  } else {
+    if (!obtener("pacientes", resultado.pacienteId)) {
+      mostrarErroresFormulario(form, {
+        _general: "El paciente seleccionado no existe.",
+      });
+      return;
+    }
+    entrada = {
+      pacienteId: resultado.pacienteId,
+      servicio: resultado.servicio,
+      fecha: resultado.fecha,
+      datos: resultado.datos,
+    };
   }
 
   const valoracion = crearValoracion(entrada);
@@ -386,7 +418,7 @@ function manejarSubmitValoracion(event) {
     return;
   }
 
-  window.location.hash = `#pacientes/${encodeURIComponent(resultado.pacienteId)}`;
+  window.location.hash = `#pacientes/${encodeURIComponent(valoracion.pacienteId)}`;
 }
 
 /**
@@ -414,6 +446,7 @@ function manejarClickEliminar(event) {
 
   const eliminada = eliminar("valoraciones", valoracionId);
   if (!eliminada) {
+    window.alert("No se pudo eliminar la valoración. Es posible que ya haya sido eliminada.");
     return;
   }
 

@@ -1,13 +1,15 @@
 /* Punto de entrada principal de APP FISIO: registra vistas base, respaldos JSON, módulos y router. */
 
 import { registrarVista, iniciarRouter } from "./router.js";
+import { iniciarModuloAgenda, htmlBloqueAgendaInicio } from "./modules/agenda/index.js";
+import { iniciarModuloFinanzas } from "./modules/finanzas/index.js";
 import { iniciarModuloPacientes } from "./modules/pacientes/index.js";
 import { iniciarModuloValoraciones } from "./modules/valoraciones/index.js";
 import { exportarRespaldo, importarRespaldo } from "./store/backup.js";
 import { fechaHoy } from "./utils/dates.js";
 import { escapar } from "./utils/dom.js";
-import { formatearCOP } from "./utils/format.js";
 
+const MAX_BYTES_RESPALDO = 5 * 1024 * 1024;
 let eventosRespaldoRegistrados = false;
 
 function mostrarMensajeRespaldo(html, esError = false) {
@@ -15,6 +17,7 @@ function mostrarMensajeRespaldo(html, esError = false) {
   if (!contenedor) {
     return;
   }
+  contenedor.setAttribute("role", esError ? "alert" : "status");
   contenedor.className = esError ? "form-error" : "form-ok";
   contenedor.innerHTML = html;
   contenedor.hidden = false;
@@ -64,6 +67,11 @@ function registrarEventosRespaldo() {
     }
 
     const archivo = input.files[0];
+    if (archivo.size > MAX_BYTES_RESPALDO) {
+      mostrarMensajeRespaldo("El archivo supera el límite permitido de 5 MB.", true);
+      input.value = "";
+      return;
+    }
     const lector = new FileReader();
 
     lector.onload = () => {
@@ -72,8 +80,11 @@ function registrarEventosRespaldo() {
         const resultado = importarRespaldo(objeto);
         if (resultado.ok) {
           const version = resultado.versionOriginal !== null ? `v${resultado.versionOriginal}` : "desconocida";
+          const avisoCopia = resultado.copiaPreviaGuardada
+            ? "Se guardó copia previa de seguridad."
+            : "Aviso: no se pudo guardar la copia previa de seguridad (espacio insuficiente).";
           mostrarMensajeRespaldo(
-            `Respaldo importado correctamente desde esquema ${escapar(version)}. Se guardó copia previa de seguridad.`
+            `Respaldo importado correctamente desde esquema ${escapar(version)}. ${escapar(avisoCopia)}`
           );
         } else {
           const listaErrores = resultado.errores
@@ -113,14 +124,11 @@ function registrarVistasBase() {
       }
       contenedor.innerHTML = `
         <section class="view">
-          <div class="card">
-            <h2 class="view-title">Bienvenido a APP FISIO</h2>
-            <p class="view-subtitle">Gestión móvil de pacientes y valoraciones. Fecha local: ${escapar(fechaHoy())}.</p>
-          </div>
+          ${htmlBloqueAgendaInicio()}
 
-          <div class="card">
+          <div class="card form-stack">
             <h3>Respaldo de datos</h3>
-            <p class="view-subtitle">Guarda una copia en JSON o restaura un respaldo anterior (compatible con v1 y v2).</p>
+            <p class="view-subtitle">Guarda una copia en JSON o restaura un respaldo anterior (compatible con v1, v2 y v3).</p>
             <div class="acciones-fila">
               <button type="button" class="btn btn-primary btn-block" data-respaldo-exportar>Exportar respaldo JSON</button>
               <button type="button" class="btn btn-secondary btn-block" data-respaldo-importar>Importar respaldo JSON</button>
@@ -132,29 +140,13 @@ function registrarVistasBase() {
       `;
     },
   });
-
-  registrarVista("finanzas", {
-    titulo: "Finanzas",
-    render() {
-      const contenedor = document.getElementById("app");
-      if (!contenedor) {
-        return;
-      }
-      contenedor.innerHTML = `
-        <section class="view">
-          <div class="card view-placeholder">
-            <h2 class="view-title">Finanzas</h2>
-            <p class="view-subtitle">Vista pendiente de fases posteriores. Total inicial: ${escapar(formatearCOP(0))}.</p>
-          </div>
-        </section>
-      `;
-    },
-  });
 }
 
 function iniciarApp() {
   registrarEventosRespaldo();
   registrarVistasBase();
+  iniciarModuloAgenda();
+  iniciarModuloFinanzas();
   iniciarModuloPacientes();
   iniciarModuloValoraciones();
   iniciarRouter();

@@ -2,22 +2,23 @@
 
 const CLAVE_DATOS = "app_fisio_datos";
 const CLAVE_COPIA_PREVIA = "app_fisio_copia_previa";
-const COLECCIONES_VALIDAS = new Set(["pacientes", "valoraciones"]);
+const COLECCIONES_VALIDAS = new Set(["pacientes", "valoraciones", "citas"]);
 
 /**
  * Versión actual del esquema de datos persistidos.
  */
-export const VERSION_ESQUEMA = 2;
+export const VERSION_ESQUEMA = 3;
 
 /**
  * Devuelve la estructura vacía correspondiente a la versión actual del esquema.
- * @returns {{ schemaVersion: number, pacientes: Array<object>, valoraciones: Array<object> }}
+ * @returns {{ schemaVersion: number, pacientes: Array<object>, valoraciones: Array<object>, citas: Array<object> }}
  */
 export function datosVacios() {
   return {
     schemaVersion: VERSION_ESQUEMA,
     pacientes: [],
     valoraciones: [],
+    citas: [],
   };
 }
 
@@ -37,15 +38,35 @@ function clonarValoracion(valoracion) {
   const clon = { ...valoracion };
   if (esObjetoPlano(clon.datos)) {
     clon.datos = { ...clon.datos };
+  } else {
+    clon.datos = {};
   }
   return clon;
 }
 
+function clonarCita(cita) {
+  const clon = { ...cita };
+  const valorNumero = Number(clon.valor);
+  clon.pacienteId = typeof clon.pacienteId === "string" ? clon.pacienteId : "";
+  clon.servicio = typeof clon.servicio === "string" ? clon.servicio : "";
+  clon.fecha = typeof clon.fecha === "string" ? clon.fecha : "";
+  clon.hora = typeof clon.hora === "string" ? clon.hora : "";
+  clon.duracion = typeof clon.duracion === "string" ? clon.duracion : "";
+  clon.modalidad = typeof clon.modalidad === "string" ? clon.modalidad : "";
+  clon.valor = Number.isFinite(valorNumero) && valorNumero >= 0 ? Math.round(valorNumero) : 0;
+  clon.notas = typeof clon.notas === "string" ? clon.notas : "";
+  clon.estado = typeof clon.estado === "string" ? clon.estado : "pendiente";
+  clon.pagado = Boolean(clon.pagado);
+  clon.metodoPago = typeof clon.metodoPago === "string" ? clon.metodoPago : "";
+  clon.fechaPago = typeof clon.fechaPago === "string" ? clon.fechaPago : "";
+  return clon;
+}
+
 /**
- * Migra un objeto de datos desde una versión anterior (ej. v1) hasta VERSION_ESQUEMA.
+ * Migra un objeto de datos desde una versión anterior (v1 o v2) hasta VERSION_ESQUEMA (v3).
  * No muta el objeto original de entrada.
  * @param {unknown} crudo
- * @returns {{ schemaVersion: number, pacientes: Array<object>, valoraciones: Array<object> }}
+ * @returns {{ schemaVersion: number, pacientes: Array<object>, valoraciones: Array<object>, citas: Array<object> }}
  */
 export function migrar(crudo) {
   if (!esObjetoPlano(crudo)) {
@@ -61,16 +82,30 @@ export function migrar(crudo) {
       schemaVersion: VERSION_ESQUEMA,
       pacientes,
       valoraciones: [],
+      citas: [],
     };
   }
 
   const valoracionesCrudas = Array.isArray(crudo.valoraciones) ? crudo.valoraciones : [];
   const valoraciones = valoracionesCrudas.filter(esObjetoPlano).map(clonarValoracion);
 
+  if (version < 3) {
+    return {
+      schemaVersion: VERSION_ESQUEMA,
+      pacientes,
+      valoraciones,
+      citas: [],
+    };
+  }
+
+  const citasCrudas = Array.isArray(crudo.citas) ? crudo.citas : [];
+  const citas = citasCrudas.filter(esObjetoPlano).map(clonarCita);
+
   return {
     schemaVersion: VERSION_ESQUEMA,
     pacientes,
     valoraciones,
+    citas,
   };
 }
 
@@ -184,6 +219,9 @@ export function eliminar(coleccion, id) {
   if (coleccion === "pacientes") {
     datos.valoraciones = datos.valoraciones.filter(
       (valoracion) => valoracion && valoracion.pacienteId !== id
+    );
+    datos.citas = datos.citas.filter(
+      (cita) => cita && cita.pacienteId !== id
     );
   }
   return guardarDatos(datos);

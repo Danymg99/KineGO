@@ -86,6 +86,13 @@
   color: #ffffff;
 }
 
+.pacientes-lista {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-sm);
+  min-width: 0;
+}
+
 .paciente-card {
   display: flex;
   flex-direction: column;
@@ -211,8 +218,20 @@
   flex: 1 1 auto;
 }
 
+.zona-peligro {
+  margin-top: var(--espacio-md);
+  padding-top: var(--espacio-md);
+  border-top: 1px solid var(--color-borde);
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-sm);
+}
+
 /* Bloque y lista de valoraciones */
 .aviso-valoracion {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-sm);
   padding: 0.75rem;
   border-radius: var(--radio-sm);
   background-color: var(--color-alerta-suave);
@@ -265,4 +284,200 @@
   color: var(--color-texto-suave);
   line-height: 1.4;
   overflow-wrap: anywhere;
+}
+
+.valoracion-item__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: var(--espacio-xs);
+  padding-top: var(--espacio-sm);
+  border-top: 1px solid var(--color-borde);
+  min-width: 0;
+}
+
+/* Agenda y recordatorios en Inicio */
+.agenda-bloque {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-sm);
+  min-width: 0;
+}
+
+.cita-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-xs);
+  padding: var(--espacio-md);
+  background-color: var(--color-superficie-alt);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-md);
+  min-width: 0;
+}
+
+.cita-card--compacta {
+  padding: 0.75rem;
+}
+
+.cita-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--espacio-xs) var(--espacio-sm);
+  min-width: 0;
+}
+
+.cita-card__hora {
+  font-size: 0.9375rem;
+  font-weight: 800;
+  color: var(--color-primario-oscuro);
+  font-variant-numeric: tabular-nums;
+}
+
+.cita-card__nombre {
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--color-texto);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.cita-card__meta {
+  font-size: 0.875rem;
+  color: var(--color-texto-suave);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.cita-card__acciones {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--espacio-xs);
+  margin-top: var(--espacio-xs);
+  min-width: 0;
+}
+
+.cita-card__acciones--compacta {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.cita-card__acciones .btn {
+  min-height: 2.75rem;
+  padding: 0.375rem 0.5rem;
+  font-size: 0.8125rem;
+}
+
+.agenda-details {
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-sm);
+  background-color: var(--color-superficie-alt);
+  padding: 0.625rem 0.75rem;
+}
+
+.agenda-details summary {
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 0.9375rem;
+  color: var(--color-texto);
+  min-height: 2rem;
+  display: flex;
+  align-items: center;
+}
+
+.agenda-details__contenido {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-sm);
+  margin-top: var(--espacio-sm);
+}
+
+/* Finanzas y cobros */
+.finanzas-resumen {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--espacio-xs);
+  min-width: 0;
+}
+
+.finanzas-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  padding: 0.625rem 0.5rem;
+  background-color: var(--color-superficie);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-sm);
+  box-shadow: var(--sombra-sm);
+  min-width: 0;
+}
+
+.finanzas-kpi--ok {
+  border-color: var(--color-exito-borde);
+  background-color: var(--color-exito-suave);
+}
+
+.finanzas-kpi--alerta {
+  border-color: var(--color-alerta-borde);
+  background-color: var(--color-alerta-suave);
+}
+
+.finanzas-kpi__label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--color-texto-suave);
+}
+
+.finanzas-kpi__valor {
+  font-size: 0.875rem;
+  font-weight: 800;
+  color: var(--color-texto);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.finanzas-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-xs);
+  min-width: 0;
+}
+
+.finanzas-item__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--espacio-xs) var(--espacio-sm);
+  min-width: 0;
+}
+
+.finanzas-item__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-xs);
+  margin-top: var(--espacio-xs);
+  padding-top: var(--espacio-sm);
+  border-top: 1px solid var(--color-borde);
+  min-width: 0;
+}
+
+.finanzas-item__acciones .btn {
+  flex: 1 1 auto;
+  min-height: 2.75rem;
+}
+
+.badge--pagada {
+  background-color: var(--color-exito-suave);
+  color: var(--color-exito);
+  border-color: var(--color-exito-borde);
+}
+
+.badge--por-cobrar {
+  background-color: var(--color-alerta-suave);
+  color: var(--color-alerta);
+  border-color: var(--color-alerta-borde);
 }

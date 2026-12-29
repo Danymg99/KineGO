@@ -11,12 +11,24 @@ export const ESTADOS_PACIENTE = [
   { codigo: "alta", etiqueta: "Alta" },
 ];
 
+export const ESTADOS_CITA = [
+  { codigo: "pendiente", etiqueta: "Pendiente" },
+  { codigo: "listo", etiqueta: "Listo" },
+  { codigo: "cancelado", etiqueta: "Cancelado" },
+];
+
 /**
- * Servicios ofrecidos (rehabilitación y acondicionamiento físico).
+ * Métodos de pago permitidos para registrar cobros de sesiones.
+ */
+export const METODOS_PAGO = ["Efectivo", "Nequi / Daviplata", "Transferencia"];
+
+/**
+ * Servicios ofrecidos (rehabilitación, acondicionamiento físico y masajes).
  */
 export const SERVICIOS = [
   { codigo: "rehabilitacion", etiqueta: "Rehabilitación" },
   { codigo: "acondicionamiento", etiqueta: "Acondicionamiento físico" },
+  { codigo: "masajes", etiqueta: "Masajes" },
 ];
 
 /**
@@ -160,6 +172,43 @@ export const CAMPOS_VALORACION = {
       requerido: false,
     },
   ],
+  masajes: [
+    {
+      id: "tipoMasaje",
+      etiqueta: "Tipo de masaje",
+      tipo: "select",
+      requerido: true,
+      opciones: ["Descarga muscular", "Relajante"],
+    },
+    {
+      id: "zonaTratada",
+      etiqueta: "Zona tratada",
+      tipo: "texto",
+      requerido: true,
+    },
+    {
+      id: "duracionMin",
+      etiqueta: "Duración",
+      tipo: "select",
+      requerido: false,
+      opciones: ["45 min", "1 hora"],
+    },
+    {
+      id: "modalidad",
+      etiqueta: "Modalidad",
+      tipo: "select",
+      requerido: false,
+      opciones: ["Domicilio", "Consultorio"],
+    },
+    {
+      id: "valor",
+      etiqueta: "Valor (COP)",
+      tipo: "numero",
+      requerido: false,
+      min: 0,
+      step: 1000,
+    },
+  ],
 };
 
 /**
@@ -196,6 +245,9 @@ export function crearPaciente(datos = {}) {
     tarifa: Number.isFinite(tarifaNumero) && tarifaNumero >= 0 ? Math.round(tarifaNumero) : 0,
     servicio: typeof entrada.servicio === "string" ? entrada.servicio : "",
     estado: estadoValido,
+    pagado: Boolean(entrada.pagado),
+    metodoPago: typeof entrada.metodoPago === "string" ? entrada.metodoPago.trim() : "",
+    fechaPago: typeof entrada.fechaPago === "string" ? entrada.fechaPago.trim() : "",
     creadoEn: typeof entrada.creadoEn === "string" ? entrada.creadoEn : ahora,
     actualizadoEn: ahora,
   };
@@ -221,5 +273,36 @@ export function crearValoracion(entrada = {}) {
     fecha: typeof origen.fecha === "string" ? origen.fecha : ahora,
     datos: datosVariables,
     creadoEn: typeof origen.creadoEn === "string" ? origen.creadoEn : ahora,
+  };
+}
+
+/**
+ * Crea un objeto Cita vinculado a un paciente.
+ * @param {Partial<Record<string, unknown>>} [datos={}]
+ * @returns {object}
+ */
+export function crearCita(datos = {}) {
+  const entrada = datos && typeof datos === "object" && !Array.isArray(datos) ? datos : {};
+  const ahora = fechaHoy();
+  const valorNumero = Number(entrada.valor);
+  const estadoValido = ESTADOS_CITA.some((estado) => estado.codigo === entrada.estado)
+    ? entrada.estado
+    : "pendiente";
+  return {
+    id: entrada.id ? String(entrada.id) : generarId("cit"),
+    pacienteId: typeof entrada.pacienteId === "string" ? entrada.pacienteId : "",
+    servicio: typeof entrada.servicio === "string" ? entrada.servicio : "",
+    fecha: typeof entrada.fecha === "string" && entrada.fecha.trim() ? entrada.fecha.trim() : ahora,
+    hora: typeof entrada.hora === "string" ? entrada.hora.trim() : "",
+    duracion: typeof entrada.duracion === "string" ? entrada.duracion.trim() : "",
+    modalidad: typeof entrada.modalidad === "string" ? entrada.modalidad.trim() : "",
+    valor: Number.isFinite(valorNumero) && valorNumero >= 0 ? Math.round(valorNumero) : 0,
+    notas: typeof entrada.notas === "string" ? entrada.notas.trim() : "",
+    estado: estadoValido,
+    pagado: Boolean(entrada.pagado),
+    metodoPago: typeof entrada.metodoPago === "string" ? entrada.metodoPago.trim() : "",
+    fechaPago: typeof entrada.fechaPago === "string" ? entrada.fechaPago.trim() : "",
+    creadoEn: typeof entrada.creadoEn === "string" ? entrada.creadoEn : ahora,
+    actualizadoEn: ahora,
   };
 }

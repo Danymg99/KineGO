@@ -1,0 +1,585 @@
+/* Módulo de Agenda y Recordatorios: bloque de citas en Inicio y formulario de programación/reprogramación. */
+
+import { registrarVista } from "../../router.js";
+import { SERVICIOS, crearCita, etiquetaDeServicio } from "../../store/models.js";
+import { guardar, listar, obtener } from "../../store/storage.js";
+import {
+  esHoraDeManana,
+  fechaHoy,
+  fechaManana,
+  formatearHora12h,
+  jornadaActual,
+} from "../../utils/dates.js";
+import { escapar } from "../../utils/dom.js";
+import { formatearCOP } from "../../utils/format.js";
+
+const DURACIONES_CITA = ["45 min", "1 hora"];
+const MODALIDADES_CITA = ["Domicilio", "Consultorio"];
+
+let iniciado = false;
+
+function claseBadgeServicioAgenda(codigo) {
+  if (codigo === "rehabilitacion") {
+    return "badge badge--rehabilitacion";
+  }
+  if (codigo === "acondicionamiento") {
+    return "badge badge--acondicionamiento";
+  }
+  if (codigo === "masajes") {
+    return "badge badge--masajes";
+  }
+  return "badge badge--sin-definir";
+}
+
+function compararCitas(a, b) {
+  const compFecha = String(a.fecha || "").localeCompare(String(b.fecha || ""));
+  if (compFecha !== 0) {
+    return compFecha;
+  }
+  const compHora = String(a.hora || "99:99").localeCompare(String(b.hora || "99:99"));
+  if (compHora !== 0) {
+    return compHora;
+  }
+  return String(a.id || "").localeCompare(String(b.id || ""));
+}
+
+function mapaPacientes() {
+  const mapa = new Map();
+  for (const paciente of listar("pacientes")) {
+    if (paciente && paciente.id) {
+      mapa.set(paciente.id, paciente);
+    }
+  }
+  return mapa;
+}
+
+function htmlTarjetaCita(cita, pacientesMap, { compacta = false, mostrarFecha = false, soloLectura = false } = {}) {
+  const paciente = pacientesMap.get(cita.pacienteId);
+  const nombre = escapar(paciente ? paciente.nombre : "Paciente eliminado");
+  const barrio = paciente && paciente.zona ? escapar(paciente.zona) : "";
+  const horaTexto = escapar(formatearHora12h(cita.hora));
+  const fechaTexto = mostrarFecha ? ` · ${escapar(cita.fecha || "")}` : "";
+  const servicioCodigo = cita.servicio || (paciente ? paciente.servicio : "") || "";
+  const servicioTexto = escapar(etiquetaDeServicio(servicioCodigo));
+  const badgeClase = claseBadgeServicioAgenda(servicioCodigo);
+  const duracion = cita.duracion ? escapar(cita.duracion) : "";
+  const modalidad = cita.modalidad ? escapar(cita.modalidad) : "";
+  const valorTexto = cita.valor ? escapar(formatearCOP(cita.valor)) : "";
+  const notas = cita.notas ? escapar(cita.notas) : "";
+  const idEnc = escapar(encodeURIComponent(String(cita.id || "")));
+  const idEsc = escapar(String(cita.id || ""));
+
+  const detallesMeta = [barrio, duracion, modalidad, valorTexto].filter(Boolean).join(" · ");
+  const estadoBadge =
+    cita.estado === "listo"
+      ? `<span class="badge badge--activo">Listo</span>`
+      : cita.estado === "cancelado"
+        ? `<span class="badge badge--alta">Cancelado</span>`
+        : "";
+
+  let accionesHtml = "";
+  if (!soloLectura && cita.estado === "pendiente") {
+    if (compacta) {
+      accionesHtml = `
+        <div class="cita-card__acciones cita-card__acciones--compacta">
+          <a class="btn btn-secondary btn-sm" href="#agenda/${idEnc}/reprogramar">Reprogramar</a>
+          <button type="button" class="btn btn-danger btn-sm" data-cita-estado="cancelado" data-cita-id="${idEsc}">Cancelar</button>
+        </div>
+      `;
+    } else {
+      accionesHtml = `
+        <div class="cita-card__acciones">
+          <button type="button" class="btn btn-primary btn-sm" data-cita-estado="listo" data-cita-id="${idEsc}">Listo</button>
+          <a class="btn btn-secondary btn-sm" href="#agenda/${idEnc}/reprogramar">Reprogramar</a>
+          <button type="button" class="btn btn-danger btn-sm" data-cita-estado="cancelado" data-cita-id="${idEsc}">Cancelar</button>
+        </div>
+      `;
+    }
+  }
+
+  return `
+    <article class="cita-card${compacta ? " cita-card--compacta" : ""}">
+      <div class="cita-card__header">
+        <span class="cita-card__hora">${horaTexto}${fechaTexto}</span>
+        <div class="chips">
+          ${estadoBadge}
+          <span class="${badgeClase}">${servicioTexto}</span>
+        </div>
+      </div>
+      <div class="cita-card__nombre">${nombre}</div>
+      ${detallesMeta ? `<p class="cita-card__meta">${detallesMeta}</p>` : ""}
+      ${notas ? `<p class="cita-card__meta">Nota: ${notas}</p>` : ""}
+      ${accionesHtml}
+    </article>
+  `;
+}
+
+function htmlListaOCero(lista, pacientesMap, opciones, mensajeVacio) {
+  if (lista.length === 0) {
+    return `<p class="view-subtitle">${escapar(mensajeVacio)}</p>`;
+  }
+  return lista.map((cita) => htmlTarjetaCita(cita, pacientesMap, opciones)).join("");
+}
+
+/**
+ * Devuelve el HTML del bloque de Agenda y Recordatorios para mostrar en #inicio.
+ * @returns {string}
+ */
+export function htmlBloqueAgendaInicio() {
+  const hoy = fechaHoy();
+  const manana = fechaManana();
+  const jornada = jornadaActual();
+  const esManana = jornada === "manana";
+  const etiquetaJornada = esManana ? "Mañana (antes de 12:00 m.)" : "Tarde (desde 12:00 m.)";
+  const etiquetaOtraJornada = esManana ? "Más tarde hoy (tarde)" : "Más tarde hoy (pendientes de la mañana)";
+
+  const pacientesMap = mapaPacientes();
+  const citas = listar("citas").filter((c) => c && typeof c === "object").sort(compararCitas);
+
+  const atrasadas = citas.filter((c) => c.estado === "pendiente" && c.fecha && c.fecha < hoy);
+  const pendientesHoy = citas.filter((c) => c.estado === "pendiente" && c.fecha === hoy);
+  const jornadaActualCitas = pendientesHoy.filter((c) =>
+    esManana ? esHoraDeManana(c.hora) : !esHoraDeManana(c.hora)
+  );
+  const otraJornadaCitas = pendientesHoy.filter((c) =>
+    esManana ? !esHoraDeManana(c.hora) : esHoraDeManana(c.hora)
+  );
+  const citasManana = citas.filter((c) => c.fecha === manana);
+  const citasProximas = citas.filter((c) => c.fecha && c.fecha > manana);
+  const completadasHoy = citas.filter(
+    (c) => c.fecha === hoy && (c.estado === "listo" || c.estado === "cancelado")
+  );
+
+  const atrasadasHtml =
+    atrasadas.length > 0
+      ? `
+        <div class="agenda-bloque aviso-valoracion">
+          <h3>Pendientes anteriores (${atrasadas.length})</h3>
+          ${atrasadas
+            .map((cita) =>
+              htmlTarjetaCita(cita, pacientesMap, { compacta: false, mostrarFecha: true })
+            )
+            .join("")}
+        </div>
+      `
+      : "";
+
+  const otraJornadaHtml =
+    otraJornadaCitas.length > 0
+      ? `
+        <div class="agenda-bloque">
+          <h3>${escapar(etiquetaOtraJornada)}</h3>
+          ${otraJornadaCitas
+            .map((cita) => htmlTarjetaCita(cita, pacientesMap, { compacta: true }))
+            .join("")}
+        </div>
+      `
+      : "";
+
+  return `
+    <section class="card form-stack" aria-label="Agenda y recordatorios">
+      <div class="view-header">
+        <div>
+          <h2 class="view-title">Agenda de hoy</h2>
+          <p class="view-subtitle">${escapar(hoy)} · ${escapar(etiquetaJornada)}</p>
+        </div>
+      </div>
+
+      <a class="btn btn-primary btn-block" href="#agenda/nueva">+ Programar cita</a>
+
+      ${atrasadasHtml}
+
+      <div class="agenda-bloque">
+        <h3>${esManana ? "Esta mañana" : "Esta tarde"} (${jornadaActualCitas.length})</h3>
+        ${htmlListaOCero(
+          jornadaActualCitas,
+          pacientesMap,
+          { compacta: false },
+          "No tienes citas pendientes en esta jornada."
+        )}
+      </div>
+
+      ${otraJornadaHtml}
+
+      <details class="agenda-details">
+        <summary>Mañana (${citasManana.length})</summary>
+        <div class="agenda-details__contenido">
+          ${htmlListaOCero(
+            citasManana,
+            pacientesMap,
+            { compacta: true, mostrarFecha: false },
+            "Sin citas programadas para mañana."
+          )}
+        </div>
+      </details>
+
+      <details class="agenda-details">
+        <summary>Próximas (${citasProximas.length})</summary>
+        <div class="agenda-details__contenido">
+          ${htmlListaOCero(
+            citasProximas,
+            pacientesMap,
+            { compacta: true, mostrarFecha: true },
+            "Sin citas próximas."
+          )}
+        </div>
+      </details>
+
+      <details class="agenda-details">
+        <summary>Completadas hoy (${completadasHoy.length})</summary>
+        <div class="agenda-details__contenido">
+          ${htmlListaOCero(
+            completadasHoy,
+            pacientesMap,
+            { soloLectura: true },
+            "Aún no hay citas completadas o canceladas hoy."
+          )}
+        </div>
+      </details>
+    </section>
+  `;
+}
+
+function htmlFormularioCita(cita = null) {
+  const esEdicion = Boolean(cita);
+  const pacientes = listar("pacientes").sort((a, b) =>
+    String(a.nombre || "").localeCompare(String(b.nombre || ""), "es")
+  );
+
+  if (pacientes.length === 0) {
+    return `
+      <section class="view">
+        <div class="card empty-state">
+          <h2 class="view-title">Primero registra un paciente</h2>
+          <p class="view-subtitle">Necesitas al menos un paciente para programar una cita.</p>
+          <a class="btn btn-primary btn-block" href="#pacientes/nuevo">+ Nuevo paciente</a>
+          <a class="btn btn-secondary btn-block" href="#inicio">Volver a inicio</a>
+        </div>
+      </section>
+    `;
+  }
+
+  const primerPaciente = pacientes[0];
+  const valores = cita || {
+    pacienteId: primerPaciente.id,
+    servicio: primerPaciente.servicio || "",
+    fecha: fechaHoy(),
+    hora: "09:00",
+    duracion: "1 hora",
+    modalidad: "Domicilio",
+    valor: primerPaciente.tarifa || "",
+    notas: "",
+  };
+
+  const opcionesPacientes = pacientes
+    .map((p) => {
+      const selected = valores.pacienteId === p.id ? " selected" : "";
+      const tarifaAttr = Number.isFinite(Number(p.tarifa)) ? String(Math.round(Number(p.tarifa))) : "";
+      return `<option value="${escapar(p.id)}" data-servicio="${escapar(p.servicio || "")}" data-tarifa="${escapar(tarifaAttr)}"${selected}>${escapar(p.nombre || "Sin nombre")}</option>`;
+    })
+    .join("");
+
+  const opcionesServicio = [
+    `<option value=""${!valores.servicio ? " selected" : ""}>Sin definir</option>`,
+    ...SERVICIOS.map((s) => {
+      const selected = valores.servicio === s.codigo ? " selected" : "";
+      return `<option value="${escapar(s.codigo)}"${selected}>${escapar(s.etiqueta)}</option>`;
+    }),
+  ].join("");
+
+  const opcionesDuracion = [
+    `<option value=""${!valores.duracion ? " selected" : ""}>Selecciona duración</option>`,
+    ...DURACIONES_CITA.map((d) => {
+      const selected = valores.duracion === d ? " selected" : "";
+      return `<option value="${escapar(d)}"${selected}>${escapar(d)}</option>`;
+    }),
+  ].join("");
+
+  const opcionesModalidad = [
+    `<option value=""${!valores.modalidad ? " selected" : ""}>Selecciona modalidad</option>`,
+    ...MODALIDADES_CITA.map((m) => {
+      const selected = valores.modalidad === m ? " selected" : "";
+      return `<option value="${escapar(m)}"${selected}>${escapar(m)}</option>`;
+    }),
+  ].join("");
+
+  const valorTexto =
+    valores.valor !== "" && valores.valor !== null && valores.valor !== undefined
+      ? String(valores.valor)
+      : "";
+
+  return `
+    <section class="view">
+      <div class="view-header">
+        <h2 class="view-title">${esEdicion ? "Reprogramar cita" : "Programar cita"}</h2>
+      </div>
+
+      <form
+        class="card form-stack"
+        data-cita-form
+        data-cita-id="${esEdicion ? escapar(cita.id) : ""}"
+        novalidate
+      >
+        <p class="form-error" id="cita-form-error" role="alert" hidden></p>
+
+        <div class="form-group">
+          <label class="form-label" for="cita-paciente">Paciente <span aria-hidden="true">*</span></label>
+          <select id="cita-paciente" name="pacienteId" class="form-select" required>
+            ${opcionesPacientes}
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="cita-servicio">Servicio</label>
+          <select id="cita-servicio" name="servicio" class="form-select">
+            ${opcionesServicio}
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="cita-fecha">Fecha <span aria-hidden="true">*</span></label>
+          <input id="cita-fecha" name="fecha" class="form-input" type="date" value="${escapar(valores.fecha)}" required>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="cita-hora">Hora <span aria-hidden="true">*</span></label>
+          <input id="cita-hora" name="hora" class="form-input" type="time" value="${escapar(valores.hora)}" required>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="cita-duracion">Duración</label>
+          <select id="cita-duracion" name="duracion" class="form-select">
+            ${opcionesDuracion}
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="cita-modalidad">Modalidad</label>
+          <select id="cita-modalidad" name="modalidad" class="form-select">
+            ${opcionesModalidad}
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="cita-valor">Valor (COP)</label>
+          <input
+            id="cita-valor"
+            name="valor"
+            class="form-input"
+            type="number"
+            min="0"
+            step="1000"
+            inputmode="numeric"
+            value="${escapar(valorTexto)}"
+            placeholder="Ej. 80000"
+          >
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="cita-notas">Notas (opcional)</label>
+          <textarea
+            id="cita-notas"
+            name="notas"
+            class="form-textarea"
+            rows="2"
+            placeholder="Indicaciones o recordatorio breve"
+          >${escapar(valores.notas)}</textarea>
+        </div>
+
+        <div class="acciones-fila">
+          <button type="submit" class="btn btn-primary btn-block">${esEdicion ? "Guardar cambios" : "Programar cita"}</button>
+          <a class="btn btn-secondary btn-block" href="#inicio">Cancelar</a>
+        </div>
+      </form>
+    </section>
+  `;
+}
+
+function mostrarErrorCita(mensaje) {
+  const errorEl = document.getElementById("cita-form-error");
+  if (!errorEl) {
+    return;
+  }
+  errorEl.textContent = mensaje;
+  errorEl.hidden = !mensaje;
+}
+
+function registrarEventosAgenda() {
+  document.addEventListener("change", (evento) => {
+    const selectPaciente = evento.target.closest("#cita-paciente");
+    if (!selectPaciente) {
+      return;
+    }
+    const form = selectPaciente.closest("[data-cita-form]");
+    if (!form || form.getAttribute("data-cita-id")) {
+      return;
+    }
+    const opcion = selectPaciente.options[selectPaciente.selectedIndex];
+    if (!opcion) {
+      return;
+    }
+    const servicio = opcion.getAttribute("data-servicio") || "";
+    const tarifa = opcion.getAttribute("data-tarifa") || "";
+    const campoServicio = form.querySelector("#cita-servicio");
+    const campoValor = form.querySelector("#cita-valor");
+    if (campoServicio) {
+      campoServicio.value = servicio;
+    }
+    if (campoValor && tarifa) {
+      campoValor.value = tarifa;
+    }
+  });
+
+  document.addEventListener("click", (evento) => {
+    const boton = evento.target.closest("[data-cita-estado]");
+    if (!boton) {
+      return;
+    }
+    const citaId = boton.getAttribute("data-cita-id") || "";
+    const nuevoEstado = boton.getAttribute("data-cita-estado") || "";
+    if (!citaId || (nuevoEstado !== "listo" && nuevoEstado !== "cancelado")) {
+      return;
+    }
+    const cita = obtener("citas", citaId);
+    if (!cita) {
+      window.alert("La cita ya no existe.");
+      window.dispatchEvent(new Event("hashchange"));
+      return;
+    }
+    if (nuevoEstado === "cancelado") {
+      const confirmado = window.confirm("¿Cancelar esta cita?");
+      if (!confirmado) {
+        return;
+      }
+    }
+    const actualizada = crearCita({
+      ...cita,
+      estado: nuevoEstado,
+      creadoEn: cita.creadoEn,
+    });
+    if (!guardar("citas", actualizada)) {
+      window.alert("No se pudo actualizar la cita. Intenta de nuevo.");
+      return;
+    }
+    window.dispatchEvent(new Event("hashchange"));
+  });
+
+  document.addEventListener("submit", (evento) => {
+    const form = evento.target.closest("[data-cita-form]");
+    if (!form) {
+      return;
+    }
+    evento.preventDefault();
+
+    const datosForm = new FormData(form);
+    const idExistente = form.getAttribute("data-cita-id") || "";
+    const existente = idExistente ? obtener("citas", idExistente) : null;
+    if (idExistente && !existente) {
+      mostrarErrorCita("La cita ya no existe o fue eliminada.");
+      return;
+    }
+
+    const pacienteId = String(datosForm.get("pacienteId") || "").trim();
+    if (!pacienteId || !obtener("pacientes", pacienteId)) {
+      mostrarErrorCita("Selecciona un paciente válido.");
+      return;
+    }
+
+    const fecha = String(datosForm.get("fecha") || "").trim();
+    if (!fecha) {
+      mostrarErrorCita("Selecciona la fecha de la cita.");
+      return;
+    }
+
+    const hora = String(datosForm.get("hora") || "").trim();
+    if (!hora) {
+      mostrarErrorCita("Selecciona la hora de la cita.");
+      return;
+    }
+
+    const valorTexto = String(datosForm.get("valor") || "").trim();
+    const valorNumero = valorTexto === "" ? 0 : Number(valorTexto);
+    if (!Number.isFinite(valorNumero) || valorNumero < 0) {
+      mostrarErrorCita("El valor debe ser un número mayor o igual a 0.");
+      return;
+    }
+
+    const cita = crearCita({
+      ...(existente || {}),
+      id: existente ? existente.id : undefined,
+      creadoEn: existente ? existente.creadoEn : undefined,
+      estado: existente ? existente.estado : "pendiente",
+      pacienteId,
+      servicio: String(datosForm.get("servicio") || ""),
+      fecha,
+      hora,
+      duracion: String(datosForm.get("duracion") || ""),
+      modalidad: String(datosForm.get("modalidad") || ""),
+      valor: Math.round(valorNumero),
+      notas: String(datosForm.get("notas") || ""),
+    });
+
+    if (!guardar("citas", cita)) {
+      mostrarErrorCita("No se pudo guardar la cita. Intenta de nuevo.");
+      return;
+    }
+
+    window.location.hash = "#inicio";
+  });
+}
+
+/**
+ * Inicializa los eventos delegados y registra la vista #agenda en el enrutador.
+ */
+export function iniciarModuloAgenda() {
+  if (iniciado) {
+    return;
+  }
+  iniciado = true;
+  registrarEventosAgenda();
+
+  registrarVista("agenda", {
+    titulo: "Agenda",
+    render(params = []) {
+      const contenedor = document.getElementById("app");
+      if (!contenedor) {
+        return;
+      }
+      const tituloEl = document.getElementById("app-titulo");
+
+      if (params.length === 0 || params[0] === "nueva") {
+        if (tituloEl) {
+          tituloEl.textContent = "Programar cita";
+        }
+        contenedor.innerHTML = htmlFormularioCita(null);
+        return;
+      }
+
+      if (params[1] === "reprogramar") {
+        const cita = obtener("citas", params[0]);
+        if (!cita) {
+          if (tituloEl) {
+            tituloEl.textContent = "Cita no encontrada";
+          }
+          contenedor.innerHTML = `
+            <section class="view">
+              <div class="card empty-state">
+                <h2 class="view-title">Cita no encontrada</h2>
+                <p class="view-subtitle">La cita solicitada no existe o fue eliminada.</p>
+                <a class="btn btn-secondary" href="#inicio">Volver a inicio</a>
+              </div>
+            </section>
+          `;
+          return;
+        }
+        if (tituloEl) {
+          tituloEl.textContent = "Reprogramar cita";
+        }
+        contenedor.innerHTML = htmlFormularioCita(cita);
+        return;
+      }
+
+      window.location.hash = "#inicio";
+    },
+  });
+}

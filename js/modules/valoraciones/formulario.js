@@ -24,6 +24,9 @@ export function claseBadgeServicio(codigo) {
   if (codigo === "acondicionamiento") {
     return "badge badge--acondicionamiento";
   }
+  if (codigo === "masajes") {
+    return "badge badge--masajes";
+  }
   return "badge badge--sin-definir";
 }
 
@@ -119,11 +122,11 @@ export function renderFormularioValoracion({
   const etiquetaServicio = escapar(etiquetaDeServicio(servicio));
   const claseBadge = claseBadgeServicio(servicio);
   const botonEliminarHtml = esEdicion
-    ? `<button type="button" class="btn btn-danger btn-block" data-accion="eliminar-valoracion" data-valoracion-id="${escapar(valoracionId)}" data-paciente-id="${escapar(paciente.id)}">Eliminar valoración</button>`
+    ? `<div class="zona-peligro"><button type="button" class="btn btn-danger btn-block" data-accion="eliminar-valoracion" data-valoracion-id="${escapar(valoracionId)}" data-paciente-id="${escapar(paciente.id)}">Eliminar valoración</button></div>`
     : "";
 
   return `
-    <form class="card" id="form-valoracion" data-form="valoracion" novalidate>
+    <form class="card form-stack" id="form-valoracion" data-form="valoracion" novalidate>
       <input type="hidden" name="pacienteId" value="${escapar(paciente.id)}">
       <input type="hidden" name="valoracionId" value="${escapar(valoracionId)}">
       <input type="hidden" name="servicio" value="${escapar(servicio)}">
@@ -149,8 +152,8 @@ export function renderFormularioValoracion({
       <div class="acciones-fila">
         <button type="submit" class="btn btn-primary btn-block">Guardar valoración</button>
         <a class="btn btn-secondary btn-block" href="${hrefCancelar}">Cancelar</a>
-        ${botonEliminarHtml}
       </div>
+      ${botonEliminarHtml}
     </form>
   `;
 }

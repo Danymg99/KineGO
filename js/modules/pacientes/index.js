@@ -85,7 +85,11 @@ function registrarEventosDelegados() {
       if (!confirmado) {
         return;
       }
-      eliminar("pacientes", id);
+      const eliminado = eliminar("pacientes", id);
+      if (!eliminado) {
+        window.alert("No se pudo eliminar el paciente. Intenta de nuevo.");
+        return;
+      }
       window.location.hash = "#pacientes";
     }
   });
@@ -97,12 +101,21 @@ function registrarEventosDelegados() {
     }
     evento.preventDefault();
 
+    const campoNombre = form.querySelector("#pac-nombre");
+    const campoTarifa = form.querySelector("#pac-tarifa");
+    if (campoNombre) {
+      campoNombre.removeAttribute("aria-invalid");
+    }
+    if (campoTarifa) {
+      campoTarifa.removeAttribute("aria-invalid");
+    }
+
     const datosForm = new FormData(form);
     const nombre = String(datosForm.get("nombre") || "").trim();
     if (!nombre) {
       mostrarErrorFormulario("El nombre del paciente es obligatorio.");
-      const campoNombre = form.querySelector("#pac-nombre");
       if (campoNombre) {
+        campoNombre.setAttribute("aria-invalid", "true");
         campoNombre.focus();
       }
       return;
@@ -110,11 +123,20 @@ function registrarEventosDelegados() {
 
     const idExistente = form.getAttribute("data-paciente-id") || "";
     const existente = idExistente ? obtener("pacientes", idExistente) : null;
+    if (idExistente && !existente) {
+      mostrarErrorFormulario("El paciente ya no existe o fue eliminado.");
+      return;
+    }
 
     const tarifaTexto = String(datosForm.get("tarifa") || "").trim();
     const tarifaNumero = tarifaTexto === "" ? 0 : Number(tarifaTexto);
     if (!Number.isFinite(tarifaNumero) || tarifaNumero < 0) {
       mostrarErrorFormulario("La tarifa debe ser un número mayor o igual a 0.");
+      if (campoTarifa) {
+        campoTarifa.setAttribute("aria-invalid", "true");
+        campoTarifa.focus();
+        campoTarifa.scrollIntoView({ block: "center" });
+      }
       return;
     }
 
@@ -164,27 +186,44 @@ export function iniciarModuloPacientes() {
         return;
       }
 
+      const tituloEl = document.getElementById("app-titulo");
+
       if (params.length === 0) {
+        if (tituloEl) {
+          tituloEl.textContent = "Pacientes";
+        }
         contenedor.innerHTML = htmlListaPacientes(listar("pacientes"), filtros);
         return;
       }
 
       if (params[0] === "nuevo") {
+        if (tituloEl) {
+          tituloEl.textContent = "Nuevo paciente";
+        }
         contenedor.innerHTML = htmlFormularioPaciente(null);
         return;
       }
 
       const paciente = obtener("pacientes", params[0]);
       if (!paciente) {
+        if (tituloEl) {
+          tituloEl.textContent = "Paciente no encontrado";
+        }
         contenedor.innerHTML = htmlPacienteNoEncontrado();
         return;
       }
 
       if (params[1] === "editar") {
+        if (tituloEl) {
+          tituloEl.textContent = "Editar paciente";
+        }
         contenedor.innerHTML = htmlFormularioPaciente(paciente);
         return;
       }
 
+      if (tituloEl) {
+        tituloEl.textContent = "Ficha de paciente";
+      }
       contenedor.innerHTML = htmlFichaPaciente(paciente);
     },
   });

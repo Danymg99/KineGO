@@ -20,12 +20,12 @@ Este documento define las firmas exactas y las reglas de datos que comparten tod
 
 Único módulo que accede a `localStorage`.
 
-- `VERSION_ESQUEMA = 2` (`number`)
-- `datosVacios()` → `{ schemaVersion: 2, pacientes: [], valoraciones: [] }`
+- `VERSION_ESQUEMA = 3` (`number`)
+- `datosVacios()` → `{ schemaVersion: 3, pacientes: [], valoraciones: [], citas: [] }`
 - `migrar(crudo)` → `object`:
-  - Convierte respaldos v1 (`{ schemaVersion: 1, pacientes: [...] }`, sin `valoraciones`) al esquema v2 agregando `valoraciones: []`.
+  - Convierte respaldos v1 (`pacientes`), v2 (`pacientes`, `valoraciones`) al esquema v3 agregando `citas: []`.
   - Si `crudo` no es un objeto válido, devuelve `datosVacios()`.
-- `cargarDatos()` → `{ schemaVersion, pacientes, valoraciones }`
+- `cargarDatos()` → `{ schemaVersion, pacientes, valoraciones, citas }`
   - Lee desde `localStorage`, parsea JSON y aplica `migrar()`.
 - `guardarDatos(datos)` → `boolean`
   - Normaliza con `migrar(datos)` y persiste en `localStorage`.
@@ -40,7 +40,7 @@ Este documento define las firmas exactas y las reglas de datos que comparten tod
   - Devuelve el `item` guardado, o `null` si la colección es inválida, falta `item.id` o falla la persistencia.
 - `eliminar(coleccion, id)` → `boolean`
   - Elimina el elemento con `item.id === id`. Devuelve `true` si eliminó un registro y `false` en caso contrario.
-  - **Integridad referencial (sin valoraciones huérfanas)**: cuando `coleccion === "pacientes"`, elimina en cascada todas las entradas de `valoraciones` cuyo `pacienteId === id` dentro de la misma escritura a `localStorage`.
+  - **Integridad referencial (sin huérfanos)**: cuando `coleccion === "pacientes"`, elimina en cascada todas las entradas de `valoraciones` y `citas` cuyo `pacienteId === id` dentro de la misma escritura a `localStorage`.
   - La confirmación previa al usuario se ejecuta en la UI **antes** de invocar `eliminar()`.
 
 ---
@@ -54,6 +54,7 @@ Contrato para exportar, validar e importar respaldos JSON en versiones `v1` y `v
   export const COLECCIONES_DESDE_VERSION = {
     pacientes: 1,
     valoraciones: 2,
+    citas: 3,
   };
   ```
 - `exportarRespaldo()` → `object`
@@ -64,9 +65,9 @@ Contrato para exportar, validar e importar respaldos JSON en versiones `v1` y `v
   - Exige cada colección cuya versión de aparición sea `<= objeto.schemaVersion`:
     - `v1`: exige `pacientes` (array); `valoraciones` puede estar ausente.
     - `v2`: exige `pacientes` (array) y `valoraciones` (array).
-- `importarRespaldo(objeto)` → `{ ok: boolean, errores: Array<string>, versionOriginal: number | null }`
+- `importarRespaldo(objeto)` → `{ ok: boolean, errores: Array<string>, versionOriginal: number | null, copiaPreviaGuardada: boolean }`
   - Ejecuta `validarRespaldo(objeto)`.
-  - Si es válido, guarda copia previa mediante `guardarCopiaPrevia(cargarDatos())`, migra con `migrar(objeto)` y guarda con `guardarDatos()`.
+  - Si es válido, guarda copia previa mediante `guardarCopiaPrevia(cargarDatos())` (reportando su resultado en `copiaPreviaGuardada`), migra con `migrar(objeto)` y guarda con `guardarDatos()`.
   - Si un paciente importado (por ejemplo desde v1) no trae `servicio`, la interfaz lo muestra como `"Sin definir"` mediante `etiquetaDeServicio()`.
 
 ---
@@ -79,9 +80,16 @@ Contrato para exportar, validar e importar respaldos JSON en versiones `v1` y `v
   - `{ codigo: "activo", etiqueta: "Activo" }`
   - `{ codigo: "pausa", etiqueta: "Pausa" }`
   - `{ codigo: "alta", etiqueta: "Alta" }`
+- `ESTADOS_CITA`:
+  - `{ codigo: "pendiente", etiqueta: "Pendiente" }`
+  - `{ codigo: "listo", etiqueta: "Listo" }`
+  - `{ codigo: "cancelado", etiqueta: "Cancelado" }`
+- `METODOS_PAGO`:
+  - `["Efectivo", "Nequi / Daviplata", "Transferencia"]`
 - `SERVICIOS`:
   - `{ codigo: "rehabilitacion", etiqueta: "Rehabilitación" }`
   - `{ codigo: "acondicionamiento", etiqueta: "Acondicionamiento físico" }`
+  - `{ codigo: "masajes", etiqueta: "Masajes" }`
 - `etiquetaDeServicio(codigo)` → `string`
   - Devuelve la etiqueta legible del servicio o `"Sin definir"` si es vacío, nulo o desconocido.
 - `generarId(prefijo = "id")` → `string`
@@ -101,7 +109,7 @@ Fábrica: `crearPaciente(datos = {})` → `object`
 | `diagnostico` | `string` | Resumen rápido de diagnóstico |
 | `objetivo` | `string` | Resumen rápido de objetivo |
 | `tarifa` | `number` | Tarifa por sesión en COP (entero `>= 0`) |
-| `servicio` | `string` | `"rehabilitacion"`, `"acondicionamiento"` o `""` (se muestra `"Sin definir"`) |
+| `servicio` | `string` | `"rehabilitacion"`, `"acondicionamiento"`, `"masajes"` o `""` (se muestra `"Sin definir"`) |
 | `estado` | `string` | Código en `ESTADOS_PACIENTE` (`"activo"`, `"pausa"`, `"alta"`; por defecto `"activo"`) |
 | `creadoEn` | `string` | Fecha local `YYYY-MM-DD` |
 | `actualizadoEn` | `string` | Fecha local `YYYY-MM-DD` |
@@ -152,6 +160,38 @@ Los campos con `tipo: "select"` definen el arreglo `opciones`.
 | `pruebasFisicas` | Pruebas físicas (resistencia, fuerza, flexibilidad) | `textarea` | `false` | — |
 | `notas` | Notas | `textarea` | `false` | — |
 
+#### `masajes`
+
+| `id` | `etiqueta` | `tipo` | `requerido` | Atributos extra |
+| :--- | :--- | :--- | :--- | :--- |
+| `tipoMasaje` | Tipo de masaje | `select` | `true` | `opciones: ["Descarga muscular", "Relajante"]` |
+| `zonaTratada` | Zona tratada | `texto` | `true` | — |
+| `duracionMin` | Duración | `select` | `false` | `opciones: ["45 min", "1 hora"]` |
+| `modalidad` | Modalidad | `select` | `false` | `opciones: ["Domicilio", "Consultorio"]` |
+| `valor` | Valor (COP) | `numero` | `false` | `min: 0, step: 1000` |
+
+### Modelo `Cita`
+
+Fábrica: `crearCita(datos = {})` → `object`
+
+| Campo | Tipo | Descripción |
+| :--- | :--- | :--- |
+| `id` | `string` | Identificador único (`prefijo "cit"`) |
+| `pacienteId` | `string` | Referencia a `paciente.id` |
+| `servicio` | `string` | Servicio de la cita |
+| `fecha` | `string` | Fecha local `YYYY-MM-DD` (default `fechaHoy()`) |
+| `hora` | `string` | Hora `HH:MM` (24 h) |
+| `duracion` | `string` | `"45 min"` o `"1 hora"` |
+| `modalidad` | `string` | `"Domicilio"` o `"Consultorio"` |
+| `valor` | `number` | Valor en COP (entero `>= 0`) |
+| `notas` | `string` | Notas opcionales |
+| `estado` | `string` | `"pendiente"`, `"listo"` o `"cancelado"` (default `"pendiente"`) |
+| `pagado` | `boolean` | Opcional: indica si la sesión ya fue cobrada (default `false`) |
+| `metodoPago` | `string` | Opcional: método en `METODOS_PAGO` (default `""`) |
+| `fechaPago` | `string` | Opcional: fecha local `YYYY-MM-DD` del cobro (default `""`) |
+| `creadoEn` | `string` | Fecha local `YYYY-MM-DD` |
+| `actualizadoEn` | `string` | Fecha local `YYYY-MM-DD` |
+
 ---
 
 ## 4. `js/router.js`
@@ -198,3 +238,20 @@ Navegación por hash con formato `#vista/param1/param2`.
   - Renderiza la subvista de valoración (`#pacientes/ID/valoracion/nueva`, `#pacientes/ID/valoracion/VAL_ID`, etc.). Si `paciente` es `null`, muestra un estado de "Paciente no encontrado".
 - `iniciarModuloValoraciones()` → `void`
   - Registra los listeners delegados en `document` para crear, editar y eliminar valoraciones (siempre con confirmación previa antes de `eliminar("valoraciones", id)`).
+
+---
+
+## 8. Módulo `agenda` (`js/modules/agenda/index.js`)
+
+- `htmlBloqueAgendaInicio()` → `string`
+  - Renderiza el bloque de Agenda / Recordatorios en `#inicio` (jornada actual, más tarde hoy, pendientes anteriores y desplegables de Mañana, Próximas y Completadas hoy).
+- `iniciarModuloAgenda()` → `void`
+  - Registra la vista `#agenda` (`#agenda/nueva`, `#agenda/ID/reprogramar`) y los listeners delegados en `document`.
+
+---
+
+## 9. Módulo `finanzas` (`js/modules/finanzas/index.js`)
+
+- `iniciarModuloFinanzas()` → `void`
+  - Registra la vista `#finanzas` en `router.js` y los listeners delegados en `document`.
+  - Muestra las citas con `estado === "listo"` filtrables por periodo (`hoy`, `semana`, `mes`) y estado de cobro (`todas`, `pendientes`, `pagadas`), con resumen de **Total**, **Cobrado** y **Por cobrar** y botones para marcar pago por método o desmarcar.

@@ -1,4 +1,4 @@
-/* Contrato de exportación, validación e importación de respaldos (esquemas v1 y v2). */
+/* Contrato de exportación, validación e importación de respaldos (esquemas v1, v2 y v3). */
 
 import { cargarDatos, guardarCopiaPrevia, guardarDatos, migrar, VERSION_ESQUEMA } from "./storage.js";
 
@@ -8,6 +8,7 @@ import { cargarDatos, guardarCopiaPrevia, guardarDatos, migrar, VERSION_ESQUEMA 
 export const COLECCIONES_DESDE_VERSION = {
   pacientes: 1,
   valoraciones: 2,
+  citas: 3,
 };
 
 /**
@@ -18,6 +19,10 @@ export function exportarRespaldo() {
   return migrar(cargarDatos());
 }
 
+function esObjetoPlano(valor) {
+  return Boolean(valor) && typeof valor === "object" && !Array.isArray(valor);
+}
+
 /**
  * Valida la estructura de un respaldo importado (admite v1 y v2).
  * @param {unknown} objeto
@@ -25,7 +30,7 @@ export function exportarRespaldo() {
  */
 export function validarRespaldo(objeto) {
   const errores = [];
-  if (!objeto || typeof objeto !== "object" || Array.isArray(objeto)) {
+  if (!esObjetoPlano(objeto)) {
     return { valido: false, version: null, errores: ["El respaldo debe ser un objeto JSON válido."] };
   }
 
@@ -35,18 +40,75 @@ export function validarRespaldo(objeto) {
   if (!versionValida || versionCruda < 1 || versionCruda > VERSION_ESQUEMA) {
     errores.push(`schemaVersion no soportado: ${String(versionCruda)}.`);
   } else {
+    const idsPacientes = new Set();
+
     for (const [coleccion, versionInicial] of Object.entries(COLECCIONES_DESDE_VERSION)) {
       if (versionCruda >= versionInicial) {
         if (!Array.isArray(objeto[coleccion])) {
           errores.push(`Falta la colección "${coleccion}" requerida desde v${versionInicial}.`);
-        } else {
-          const hayInvalidos = objeto[coleccion].some(
-            (item) => !item || typeof item !== "object" || Array.isArray(item)
-          );
-          if (hayInvalidos) {
-            errores.push(`La colección "${coleccion}" contiene elementos inválidos.`);
+          continue;
+        }
+
+        const idsColeccion = new Set();
+        let hayInvalidos = false;
+        let hayIdInvalido = false;
+        let hayDuplicado = false;
+        let hayDatosInvalidos = false;
+
+        for (const item of objeto[coleccion]) {
+          if (!esObjetoPlano(item)) {
+            hayInvalidos = true;
+            continue;
+          }
+          if (typeof item.id !== "string" || item.id.trim() === "") {
+            hayIdInvalido = true;
+            continue;
+          }
+          if (idsColeccion.has(item.id)) {
+            hayDuplicado = true;
+          } else {
+            idsColeccion.add(item.id);
+          }
+
+          if (coleccion === "pacientes") {
+            idsPacientes.add(item.id);
+          } else if (coleccion === "valoraciones") {
+            if (item.datos !== undefined && !esObjetoPlano(item.datos)) {
+              hayDatosInvalidos = true;
+            }
           }
         }
+
+        if (hayInvalidos) {
+          errores.push(`La colección "${coleccion}" contiene elementos inválidos.`);
+        }
+        if (hayIdInvalido) {
+          errores.push(`La colección "${coleccion}" contiene registros sin id válido.`);
+        }
+        if (hayDuplicado) {
+          errores.push(`La colección "${coleccion}" contiene IDs duplicados.`);
+        }
+        if (hayDatosInvalidos) {
+          errores.push('La colección "valoraciones" contiene registros con "datos" inválido (debe ser un objeto).');
+        }
+      }
+    }
+
+    if (versionCruda >= COLECCIONES_DESDE_VERSION.valoraciones && Array.isArray(objeto.valoraciones)) {
+      const hayHuerfanas = objeto.valoraciones.some(
+        (val) => esObjetoPlano(val) && (typeof val.pacienteId !== "string" || !idsPacientes.has(val.pacienteId))
+      );
+      if (hayHuerfanas) {
+        errores.push('La colección "valoraciones" contiene registros con pacienteId inexistente.');
+      }
+    }
+
+    if (versionCruda >= COLECCIONES_DESDE_VERSION.citas && Array.isArray(objeto.citas)) {
+      const hayCitasHuerfanas = objeto.citas.some(
+        (cita) => esObjetoPlano(cita) && (typeof cita.pacienteId !== "string" || !idsPacientes.has(cita.pacienteId))
+      );
+      if (hayCitasHuerfanas) {
+        errores.push('La colección "citas" contiene registros con pacienteId inexistente.');
       }
     }
   }
@@ -61,16 +123,21 @@ export function validarRespaldo(objeto) {
 /**
  * Valida, migra y guarda un respaldo, conservando una copia previa de los datos actuales.
  * @param {unknown} objeto
- * @returns {{ ok: boolean, errores: Array<string>, versionOriginal: number|null }}
+ * @returns {{ ok: boolean, errores: Array<string>, versionOriginal: number|null, copiaPreviaGuardada: boolean }}
  */
 export function importarRespaldo(objeto) {
   const resultado = validarRespaldo(objeto);
   if (!resultado.valido) {
-    return { ok: false, errores: resultado.errores, versionOriginal: resultado.version };
+    return {
+      ok: false,
+      errores: resultado.errores,
+      versionOriginal: resultado.version,
+      copiaPreviaGuardada: false,
+    };
   }
 
   const datosActuales = cargarDatos();
-  guardarCopiaPrevia(datosActuales);
+  const copiaPreviaGuardada = guardarCopiaPrevia(datosActuales);
   const migrados = migrar(objeto);
   const guardado = guardarDatos(migrados);
 
@@ -78,5 +145,6 @@ export function importarRespaldo(objeto) {
     ok: guardado,
     errores: guardado ? [] : ["No se pudo guardar el respaldo en el almacenamiento local."],
     versionOriginal: resultado.version,
+    copiaPreviaGuardada,
   };
 }

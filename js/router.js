@@ -12,6 +12,14 @@ export function registrarVista(nombre, definicion) {
   vistas.set(nombre, definicion);
 }
 
+function decodificarSegmento(parte) {
+  try {
+    return decodeURIComponent(parte);
+  } catch {
+    return parte;
+  }
+}
+
 /**
  * Interpreta location.hash en nombre de vista y arreglo de parámetros.
  * @returns {{ nombre: string, params: Array<string> }}
@@ -21,7 +29,7 @@ function leerHash() {
   if (!limpio) {
     return { nombre: "inicio", params: [] };
   }
-  const partes = limpio.split("/").map((parte) => decodeURIComponent(parte));
+  const partes = limpio.split("/").map(decodificarSegmento);
   return {
     nombre: partes[0] || "inicio",
     params: partes.slice(1),
