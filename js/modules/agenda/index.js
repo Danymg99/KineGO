@@ -4,6 +4,7 @@ import { registrarVista } from "../../router.js";
 import { SERVICIOS, crearCita, etiquetaDeServicio } from "../../store/models.js";
 import { guardar, listar, obtener } from "../../store/storage.js";
 import {
+  diaDeSemana,
   esHoraDeManana,
   fechaHoy,
   fechaManana,
@@ -53,6 +54,56 @@ function mapaPacientes() {
   return mapa;
 }
 
+/**
+ * Combina las citas reales de una fecha con las citas virtuales de pacientes activos con horario fijo.
+ * Omite la cita virtual si ya existe una cita real con origenFijoFecha === fechaStr para ese paciente.
+ * @param {string} fechaStr
+ * @returns {Array<object>}
+ */
+function obtenerCitasParaFecha(fechaStr) {
+  const reales = listar("citas").filter((c) => c && typeof c === "object");
+  const realesFecha = reales.filter((c) => c.fecha === fechaStr);
+  const materializadas = new Set(
+    reales
+      .filter((c) => c.origenFijoFecha === fechaStr && c.pacienteId)
+      .map((c) => c.pacienteId)
+  );
+  const dia = diaDeSemana(fechaStr);
+  const virtuales = [];
+
+  if (dia >= 0) {
+    for (const paciente of listar("pacientes")) {
+      if (
+        !paciente ||
+        !paciente.id ||
+        (paciente.estado || "activo") !== "activo" ||
+        !paciente.horaFija ||
+        !Array.isArray(paciente.diasFijos) ||
+        !paciente.diasFijos.map(Number).includes(dia) ||
+        materializadas.has(paciente.id)
+      ) {
+        continue;
+      }
+      virtuales.push({
+        id: `fija:${paciente.id}:${fechaStr}`,
+        pacienteId: paciente.id,
+        servicio: paciente.servicio || "",
+        fecha: fechaStr,
+        hora: paciente.horaFija,
+        duracion: "",
+        modalidad: "",
+        valor: paciente.modalidadCobro === "mensual" ? 0 : Number(paciente.tarifa) || 0,
+        notas: "",
+        estado: "pendiente",
+        esFija: true,
+        origenFijoFecha: fechaStr,
+      });
+    }
+  }
+
+  return [...realesFecha, ...virtuales].sort(compararCitas);
+}
+
 function htmlTarjetaCita(cita, pacientesMap, { compacta = false, mostrarFecha = false, soloLectura = false } = {}) {
   const paciente = pacientesMap.get(cita.pacienteId);
   const nombre = escapar(paciente ? paciente.nombre : "Paciente eliminado");
@@ -64,10 +115,15 @@ function htmlTarjetaCita(cita, pacientesMap, { compacta = false, mostrarFecha = 
   const badgeClase = claseBadgeServicioAgenda(servicioCodigo);
   const duracion = cita.duracion ? escapar(cita.duracion) : "";
   const modalidad = cita.modalidad ? escapar(cita.modalidad) : "";
-  const valorTexto = cita.valor ? escapar(formatearCOP(cita.valor)) : "";
+  const esMensual = Boolean(paciente && paciente.modalidadCobro === "mensual");
+  const valorTexto = !esMensual && cita.valor ? escapar(formatearCOP(cita.valor)) : "";
   const notas = cita.notas ? escapar(cita.notas) : "";
   const idEnc = escapar(encodeURIComponent(String(cita.id || "")));
   const idEsc = escapar(String(cita.id || ""));
+  const esFija = Boolean(cita.esFija);
+  const hrefReprogramar = esFija
+    ? `#agenda/fija/${escapar(encodeURIComponent(cita.pacienteId))}/${escapar(encodeURIComponent(cita.fecha))}`
+    : `#agenda/${idEnc}/reprogramar`;
 
   const detallesMeta = [barrio, duracion, modalidad, valorTexto].filter(Boolean).join(" · ");
   const estadoBadge =
@@ -76,13 +132,15 @@ function htmlTarjetaCita(cita, pacientesMap, { compacta = false, mostrarFecha = 
       : cita.estado === "cancelado"
         ? `<span class="badge badge--alta">Cancelado</span>`
         : "";
+  const badgeFija = esFija ? `<span class="badge badge--fija">Fija</span>` : "";
+  const badgeMensual = esMensual ? `<span class="badge badge--mensual">Mensual</span>` : "";
 
   let accionesHtml = "";
   if (!soloLectura && cita.estado === "pendiente") {
     if (compacta) {
       accionesHtml = `
         <div class="cita-card__acciones cita-card__acciones--compacta">
-          <a class="btn btn-secondary btn-sm" href="#agenda/${idEnc}/reprogramar">Reprogramar</a>
+          <a class="btn btn-secondary btn-sm" href="${hrefReprogramar}">Reprogramar</a>
           <button type="button" class="btn btn-danger btn-sm" data-cita-estado="cancelado" data-cita-id="${idEsc}">Cancelar</button>
         </div>
       `;
@@ -90,7 +148,7 @@ function htmlTarjetaCita(cita, pacientesMap, { compacta = false, mostrarFecha = 
       accionesHtml = `
         <div class="cita-card__acciones">
           <button type="button" class="btn btn-primary btn-sm" data-cita-estado="listo" data-cita-id="${idEsc}">Listo</button>
-          <a class="btn btn-secondary btn-sm" href="#agenda/${idEnc}/reprogramar">Reprogramar</a>
+          <a class="btn btn-secondary btn-sm" href="${hrefReprogramar}">Reprogramar</a>
           <button type="button" class="btn btn-danger btn-sm" data-cita-estado="cancelado" data-cita-id="${idEsc}">Cancelar</button>
         </div>
       `;
@@ -103,6 +161,8 @@ function htmlTarjetaCita(cita, pacientesMap, { compacta = false, mostrarFecha = 
         <span class="cita-card__hora">${horaTexto}${fechaTexto}</span>
         <div class="chips">
           ${estadoBadge}
+          ${badgeFija}
+          ${badgeMensual}
           <span class="${badgeClase}">${servicioTexto}</span>
         </div>
       </div>
@@ -134,19 +194,20 @@ export function htmlBloqueAgendaInicio() {
   const etiquetaOtraJornada = esManana ? "Más tarde hoy (tarde)" : "Más tarde hoy (pendientes de la mañana)";
 
   const pacientesMap = mapaPacientes();
-  const citas = listar("citas").filter((c) => c && typeof c === "object").sort(compararCitas);
+  const citasReales = listar("citas").filter((c) => c && typeof c === "object").sort(compararCitas);
+  const citasHoy = obtenerCitasParaFecha(hoy);
+  const citasManana = obtenerCitasParaFecha(manana);
 
-  const atrasadas = citas.filter((c) => c.estado === "pendiente" && c.fecha && c.fecha < hoy);
-  const pendientesHoy = citas.filter((c) => c.estado === "pendiente" && c.fecha === hoy);
+  const atrasadas = citasReales.filter((c) => c.estado === "pendiente" && c.fecha && c.fecha < hoy);
+  const pendientesHoy = citasHoy.filter((c) => c.estado === "pendiente");
   const jornadaActualCitas = pendientesHoy.filter((c) =>
     esManana ? esHoraDeManana(c.hora) : !esHoraDeManana(c.hora)
   );
   const otraJornadaCitas = pendientesHoy.filter((c) =>
     esManana ? !esHoraDeManana(c.hora) : esHoraDeManana(c.hora)
   );
-  const citasManana = citas.filter((c) => c.fecha === manana);
-  const citasProximas = citas.filter((c) => c.fecha && c.fecha > manana);
-  const completadasHoy = citas.filter(
+  const citasProximas = citasReales.filter((c) => c.fecha && c.fecha > manana);
+  const completadasHoy = citasReales.filter(
     (c) => c.fecha === hoy && (c.estado === "listo" || c.estado === "cancelado")
   );
 
@@ -240,8 +301,8 @@ export function htmlBloqueAgendaInicio() {
   `;
 }
 
-function htmlFormularioCita(cita = null) {
-  const esEdicion = Boolean(cita);
+function htmlFormularioCita(cita = null, origenFijoFecha = "") {
+  const esEdicion = Boolean(cita && cita.id && !cita.esFija);
   const pacientes = listar("pacientes").sort((a, b) =>
     String(a.nombre || "").localeCompare(String(b.nombre || ""), "es")
   );
@@ -318,6 +379,7 @@ function htmlFormularioCita(cita = null) {
         class="card form-stack"
         data-cita-form
         data-cita-id="${esEdicion ? escapar(cita.id) : ""}"
+        data-origen-fijo-fecha="${escapar(origenFijoFecha || (cita && cita.origenFijoFecha) || "")}"
         novalidate
       >
         <p class="form-error" id="cita-form-error" role="alert" hidden></p>
@@ -368,10 +430,10 @@ function htmlFormularioCita(cita = null) {
             class="form-input"
             type="number"
             min="0"
-            step="1000"
+            step="1"
             inputmode="numeric"
             value="${escapar(valorTexto)}"
-            placeholder="Ej. 80000"
+            placeholder="Ej. 80000 (sin puntos)"
           >
         </div>
 
@@ -440,6 +502,47 @@ function registrarEventosAgenda() {
     if (!citaId || (nuevoEstado !== "listo" && nuevoEstado !== "cancelado")) {
       return;
     }
+
+    if (citaId.startsWith("fija:")) {
+      const partes = citaId.split(":");
+      const pacienteId = partes[1] || "";
+      const fecha = partes.slice(2).join(":");
+      const paciente = obtener("pacientes", pacienteId);
+      if (!paciente || !fecha) {
+        window.alert("No se encontró el paciente de esta cita fija.");
+        window.dispatchEvent(new Event("hashchange"));
+        return;
+      }
+      if (nuevoEstado === "cancelado") {
+        const confirmado = window.confirm("¿Cancelar esta cita fija por hoy?");
+        if (!confirmado) {
+          return;
+        }
+      }
+      const yaExiste = listar("citas").some(
+        (c) => c && c.pacienteId === pacienteId && c.origenFijoFecha === fecha
+      );
+      if (yaExiste) {
+        window.dispatchEvent(new Event("hashchange"));
+        return;
+      }
+      const materializada = crearCita({
+        pacienteId: paciente.id,
+        servicio: paciente.servicio || "",
+        fecha,
+        hora: paciente.horaFija || "",
+        valor: paciente.modalidadCobro === "mensual" ? 0 : Number(paciente.tarifa) || 0,
+        estado: nuevoEstado,
+        origenFijoFecha: fecha,
+      });
+      if (!guardar("citas", materializada)) {
+        window.alert("No se pudo actualizar la cita. Intenta de nuevo.");
+        return;
+      }
+      window.dispatchEvent(new Event("hashchange"));
+      return;
+    }
+
     const cita = obtener("citas", citaId);
     if (!cita) {
       window.alert("La cita ya no existe.");
@@ -473,6 +576,7 @@ function registrarEventosAgenda() {
 
     const datosForm = new FormData(form);
     const idExistente = form.getAttribute("data-cita-id") || "";
+    const origenFijoFecha = form.getAttribute("data-origen-fijo-fecha") || "";
     const existente = idExistente ? obtener("citas", idExistente) : null;
     if (idExistente && !existente) {
       mostrarErrorCita("La cita ya no existe o fue eliminada.");
@@ -517,6 +621,7 @@ function registrarEventosAgenda() {
       modalidad: String(datosForm.get("modalidad") || ""),
       valor: Math.round(valorNumero),
       notas: String(datosForm.get("notas") || ""),
+      origenFijoFecha: origenFijoFecha || (existente ? existente.origenFijoFecha : ""),
     });
 
     if (!guardar("citas", cita)) {
@@ -552,6 +657,46 @@ export function iniciarModuloAgenda() {
           tituloEl.textContent = "Programar cita";
         }
         contenedor.innerHTML = htmlFormularioCita(null);
+        return;
+      }
+
+      if (params[0] === "fija" && params[1] && params[2]) {
+        const paciente = obtener("pacientes", params[1]);
+        const fechaFija = params[2];
+        if (!paciente) {
+          if (tituloEl) {
+            tituloEl.textContent = "Paciente no encontrado";
+          }
+          contenedor.innerHTML = `
+            <section class="view">
+              <div class="card empty-state">
+                <h2 class="view-title">Paciente no encontrado</h2>
+                <p class="view-subtitle">El paciente de esta cita fija ya no existe.</p>
+                <a class="btn btn-secondary" href="#inicio">Volver a inicio</a>
+              </div>
+            </section>
+          `;
+          return;
+        }
+        if (tituloEl) {
+          tituloEl.textContent = "Reprogramar cita fija";
+        }
+        contenedor.innerHTML = htmlFormularioCita(
+          {
+            id: "",
+            esFija: true,
+            pacienteId: paciente.id,
+            servicio: paciente.servicio || "",
+            fecha: fechaFija,
+            hora: paciente.horaFija || "09:00",
+            duracion: "1 hora",
+            modalidad: "Domicilio",
+            valor: paciente.modalidadCobro === "mensual" ? 0 : Number(paciente.tarifa) || 0,
+            notas: "",
+            origenFijoFecha: fechaFija,
+          },
+          fechaFija
+        );
         return;
       }
 

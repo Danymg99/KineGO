@@ -481,3 +481,53 @@
   color: var(--color-alerta);
   border-color: var(--color-alerta-borde);
 }
+
+/* Selector de días habituales (horario fijo) */
+.dias-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.dia-chip {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  border-radius: var(--radio-sm);
+  border: 1.5px solid var(--color-borde-fuerte);
+  background-color: var(--color-superficie);
+  color: var(--color-texto);
+  font-size: 0.875rem;
+  font-weight: 800;
+  cursor: pointer;
+  user-select: none;
+}
+
+.dia-chip input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+.dia-chip:has(input:checked) {
+  background-color: var(--color-primario);
+  border-color: var(--color-primario);
+  color: #ffffff;
+}
+
+.dia-chip:has(input:focus-visible) {
+  outline: 3px solid var(--color-primario);
+  outline-offset: 2px;
+}
+
+.finanzas-seccion {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-sm);
+  min-width: 0;
+}

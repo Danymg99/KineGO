@@ -20,12 +20,12 @@ Este documento define las firmas exactas y las reglas de datos que comparten tod
 
 Único módulo que accede a `localStorage`.
 
-- `VERSION_ESQUEMA = 3` (`number`)
-- `datosVacios()` → `{ schemaVersion: 3, pacientes: [], valoraciones: [], citas: [] }`
+- `VERSION_ESQUEMA = 4` (`number`)
+- `datosVacios()` → `{ schemaVersion: 4, pacientes: [], valoraciones: [], citas: [], pagosMensuales: [] }`
 - `migrar(crudo)` → `object`:
-  - Convierte respaldos v1 (`pacientes`), v2 (`pacientes`, `valoraciones`) al esquema v3 agregando `citas: []`.
+  - Convierte respaldos v1 (`pacientes`), v2 (`pacientes`, `valoraciones`) y v3 (`citas`) al esquema v4 agregando `pagosMensuales: []` y normalizando `modalidadCobro`, `diasFijos`, `horaFija` en pacientes y `origenFijoFecha` en citas.
   - Si `crudo` no es un objeto válido, devuelve `datosVacios()`.
-- `cargarDatos()` → `{ schemaVersion, pacientes, valoraciones, citas }`
+- `cargarDatos()` → `{ schemaVersion, pacientes, valoraciones, citas, pagosMensuales }`
   - Lee desde `localStorage`, parsea JSON y aplica `migrar()`.
 - `guardarDatos(datos)` → `boolean`
   - Normaliza con `migrar(datos)` y persiste en `localStorage`.
@@ -40,7 +40,7 @@ Este documento define las firmas exactas y las reglas de datos que comparten tod
   - Devuelve el `item` guardado, o `null` si la colección es inválida, falta `item.id` o falla la persistencia.
 - `eliminar(coleccion, id)` → `boolean`
   - Elimina el elemento con `item.id === id`. Devuelve `true` si eliminó un registro y `false` en caso contrario.
-  - **Integridad referencial (sin huérfanos)**: cuando `coleccion === "pacientes"`, elimina en cascada todas las entradas de `valoraciones` y `citas` cuyo `pacienteId === id` dentro de la misma escritura a `localStorage`.
+  - **Integridad referencial (sin huérfanos)**: cuando `coleccion === "pacientes"`, elimina en cascada todas las entradas de `valoraciones`, `citas` y `pagosMensuales` cuyo `pacienteId === id` dentro de la misma escritura a `localStorage`.
   - La confirmación previa al usuario se ejecuta en la UI **antes** de invocar `eliminar()`.
 
 ---
@@ -55,6 +55,7 @@ Contrato para exportar, validar e importar respaldos JSON en versiones `v1` y `v
     pacientes: 1,
     valoraciones: 2,
     citas: 3,
+    pagosMensuales: 4,
   };
   ```
 - `exportarRespaldo()` → `object`
@@ -86,6 +87,11 @@ Contrato para exportar, validar e importar respaldos JSON en versiones `v1` y `v
   - `{ codigo: "cancelado", etiqueta: "Cancelado" }`
 - `METODOS_PAGO`:
   - `["Efectivo", "Nequi / Daviplata", "Transferencia"]`
+- `MODALIDADES_COBRO`:
+  - `{ codigo: "sesion", etiqueta: "Por sesión" }`
+  - `{ codigo: "mensual", etiqueta: "Mensual" }`
+- `DIAS_SEMANA`:
+  - `Lun (1), Mar (2), Mié (3), Jue (4), Vie (5), Sáb (6), Dom (0)`
 - `SERVICIOS`:
   - `{ codigo: "rehabilitacion", etiqueta: "Rehabilitación" }`
   - `{ codigo: "acondicionamiento", etiqueta: "Acondicionamiento físico" }`
@@ -111,6 +117,9 @@ Fábrica: `crearPaciente(datos = {})` → `object`
 | `tarifa` | `number` | Tarifa por sesión en COP (entero `>= 0`) |
 | `servicio` | `string` | `"rehabilitacion"`, `"acondicionamiento"`, `"masajes"` o `""` (se muestra `"Sin definir"`) |
 | `estado` | `string` | Código en `ESTADOS_PACIENTE` (`"activo"`, `"pausa"`, `"alta"`; por defecto `"activo"`) |
+| `modalidadCobro` | `string` | `"sesion"` (default) o `"mensual"` |
+| `diasFijos` | `Array<number>` | Días habituales `0..6` (default `[]`) |
+| `horaFija` | `string` | Hora habitual `HH:MM` (default `""`) |
 | `creadoEn` | `string` | Fecha local `YYYY-MM-DD` |
 | `actualizadoEn` | `string` | Fecha local `YYYY-MM-DD` |
 
@@ -189,6 +198,23 @@ Fábrica: `crearCita(datos = {})` → `object`
 | `pagado` | `boolean` | Opcional: indica si la sesión ya fue cobrada (default `false`) |
 | `metodoPago` | `string` | Opcional: método en `METODOS_PAGO` (default `""`) |
 | `fechaPago` | `string` | Opcional: fecha local `YYYY-MM-DD` del cobro (default `""`) |
+| `origenFijoFecha` | `string` | Opcional: fecha `YYYY-MM-DD` de la cita virtual materializada (default `""`) |
+| `creadoEn` | `string` | Fecha local `YYYY-MM-DD` |
+| `actualizadoEn` | `string` | Fecha local `YYYY-MM-DD` |
+
+### Modelo `PagoMensual`
+
+Fábrica: `crearPagoMensual(datos = {})` → `object`
+
+| Campo | Tipo | Descripción |
+| :--- | :--- | :--- |
+| `id` | `string` | Identificador único (`prefijo "men"`) |
+| `pacienteId` | `string` | Referencia a `paciente.id` |
+| `mes` | `string` | Periodo `YYYY-MM` |
+| `valor` | `number` | Valor mensual en COP (entero `>= 0`) |
+| `pagado` | `boolean` | Indica si la mensualidad fue cobrada |
+| `metodoPago` | `string` | Método en `METODOS_PAGO` (default `""`) |
+| `fechaPago` | `string` | Fecha local `YYYY-MM-DD` del cobro (default `""`) |
 | `creadoEn` | `string` | Fecha local `YYYY-MM-DD` |
 | `actualizadoEn` | `string` | Fecha local `YYYY-MM-DD` |
 

@@ -1,4 +1,4 @@
-/* Contrato de exportación, validación e importación de respaldos (esquemas v1, v2 y v3). */
+/* Contrato de exportación, validación e importación de respaldos (esquemas v1, v2, v3 y v4). */
 
 import { cargarDatos, guardarCopiaPrevia, guardarDatos, migrar, VERSION_ESQUEMA } from "./storage.js";
 
@@ -9,6 +9,7 @@ export const COLECCIONES_DESDE_VERSION = {
   pacientes: 1,
   valoraciones: 2,
   citas: 3,
+  pagosMensuales: 4,
 };
 
 /**
@@ -109,6 +110,15 @@ export function validarRespaldo(objeto) {
       );
       if (hayCitasHuerfanas) {
         errores.push('La colección "citas" contiene registros con pacienteId inexistente.');
+      }
+    }
+
+    if (versionCruda >= COLECCIONES_DESDE_VERSION.pagosMensuales && Array.isArray(objeto.pagosMensuales)) {
+      const hayPagosHuerfanos = objeto.pagosMensuales.some(
+        (pago) => esObjetoPlano(pago) && (typeof pago.pacienteId !== "string" || !idsPacientes.has(pago.pacienteId))
+      );
+      if (hayPagosHuerfanos) {
+        errores.push('La colección "pagosMensuales" contiene registros con pacienteId inexistente.');
       }
     }
   }

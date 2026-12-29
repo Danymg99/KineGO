@@ -6,6 +6,7 @@ import { iniciarModuloFinanzas } from "./modules/finanzas/index.js";
 import { iniciarModuloPacientes } from "./modules/pacientes/index.js";
 import { iniciarModuloValoraciones } from "./modules/valoraciones/index.js";
 import { exportarRespaldo, importarRespaldo } from "./store/backup.js";
+import { listar } from "./store/storage.js";
 import { fechaHoy } from "./utils/dates.js";
 import { escapar } from "./utils/dom.js";
 
@@ -112,7 +113,7 @@ function registrarEventosRespaldo() {
 }
 
 /**
- * Registra las vistas base de Inicio (con respaldo JSON) y Finanzas.
+ * Registra las vistas base de Inicio (solo agenda) y Respaldo (exportar/importar JSON).
  */
 function registrarVistasBase() {
   registrarVista("inicio", {
@@ -125,10 +126,28 @@ function registrarVistasBase() {
       contenedor.innerHTML = `
         <section class="view">
           ${htmlBloqueAgendaInicio()}
+        </section>
+      `;
+    },
+  });
 
+  registrarVista("respaldo", {
+    titulo: "Respaldo",
+    render() {
+      const contenedor = document.getElementById("app");
+      if (!contenedor) {
+        return;
+      }
+      const totalPacientes = listar("pacientes").length;
+      const totalValoraciones = listar("valoraciones").length;
+      const totalCitas = listar("citas").length;
+      const totalMensualidades = listar("pagosMensuales").length;
+
+      contenedor.innerHTML = `
+        <section class="view">
           <div class="card form-stack">
-            <h3>Respaldo de datos</h3>
-            <p class="view-subtitle">Guarda una copia en JSON o restaura un respaldo anterior (compatible con v1, v2 y v3).</p>
+            <h2 class="view-title">Respaldo de datos</h2>
+            <p class="view-subtitle">Guarda una copia en JSON en tu dispositivo o restaura un respaldo anterior (compatible con v1, v2, v3 y v4).</p>
             <div class="acciones-fila">
               <button type="button" class="btn btn-primary btn-block" data-respaldo-exportar>Exportar respaldo JSON</button>
               <button type="button" class="btn btn-secondary btn-block" data-respaldo-importar>Importar respaldo JSON</button>
@@ -136,13 +155,49 @@ function registrarVistasBase() {
             <input id="respaldo-archivo" type="file" accept=".json,application/json" hidden>
             <div id="respaldo-mensaje" role="status" hidden></div>
           </div>
+
+          <div class="card form-stack">
+            <h3 class="view-title">Datos guardados en este dispositivo</h3>
+            <div class="ficha-datos">
+              <div class="ficha-dato">
+                <span class="ficha-dato__label">Pacientes</span>
+                <span class="ficha-dato__valor">${escapar(totalPacientes)}</span>
+              </div>
+              <div class="ficha-dato">
+                <span class="ficha-dato__label">Valoraciones</span>
+                <span class="ficha-dato__valor">${escapar(totalValoraciones)}</span>
+              </div>
+              <div class="ficha-dato">
+                <span class="ficha-dato__label">Citas registradas</span>
+                <span class="ficha-dato__valor">${escapar(totalCitas)}</span>
+              </div>
+              <div class="ficha-dato">
+                <span class="ficha-dato__label">Mensualidades</span>
+                <span class="ficha-dato__valor">${escapar(totalMensualidades)}</span>
+              </div>
+            </div>
+          </div>
         </section>
       `;
     },
   });
 }
 
+function evitarCambioNumeroConRueda() {
+  document.addEventListener(
+    "wheel",
+    () => {
+      const activo = document.activeElement;
+      if (activo && activo.tagName === "INPUT" && activo.type === "number") {
+        activo.blur();
+      }
+    },
+    { passive: true }
+  );
+}
+
 function iniciarApp() {
+  evitarCambioNumeroConRueda();
   registrarEventosRespaldo();
   registrarVistasBase();
   iniciarModuloAgenda();

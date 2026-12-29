@@ -23,6 +23,41 @@ export const ESTADOS_CITA = [
 export const METODOS_PAGO = ["Efectivo", "Nequi / Daviplata", "Transferencia"];
 
 /**
+ * Modalidades de cobro permitidas para un paciente.
+ */
+export const MODALIDADES_COBRO = [
+  { codigo: "sesion", etiqueta: "Por sesión" },
+  { codigo: "mensual", etiqueta: "Mensual" },
+];
+
+/**
+ * Días de la semana para horarios fijos (num coincide con Date.prototype.getDay()).
+ */
+export const DIAS_SEMANA = [
+  { num: 1, corto: "L", etiqueta: "Lun" },
+  { num: 2, corto: "M", etiqueta: "Mar" },
+  { num: 3, corto: "X", etiqueta: "Mié" },
+  { num: 4, corto: "J", etiqueta: "Jue" },
+  { num: 5, corto: "V", etiqueta: "Vie" },
+  { num: 6, corto: "S", etiqueta: "Sáb" },
+  { num: 0, corto: "D", etiqueta: "Dom" },
+];
+
+function normalizarDiasFijos(valor) {
+  if (!Array.isArray(valor)) {
+    return [];
+  }
+  const set = new Set();
+  for (const item of valor) {
+    const n = Number(item);
+    if (Number.isInteger(n) && n >= 0 && n <= 6) {
+      set.add(n);
+    }
+  }
+  return Array.from(set);
+}
+
+/**
  * Servicios ofrecidos (rehabilitación, acondicionamiento físico y masajes).
  */
 export const SERVICIOS = [
@@ -206,7 +241,7 @@ export const CAMPOS_VALORACION = {
       tipo: "numero",
       requerido: false,
       min: 0,
-      step: 1000,
+      step: 1,
     },
   ],
 };
@@ -245,9 +280,9 @@ export function crearPaciente(datos = {}) {
     tarifa: Number.isFinite(tarifaNumero) && tarifaNumero >= 0 ? Math.round(tarifaNumero) : 0,
     servicio: typeof entrada.servicio === "string" ? entrada.servicio : "",
     estado: estadoValido,
-    pagado: Boolean(entrada.pagado),
-    metodoPago: typeof entrada.metodoPago === "string" ? entrada.metodoPago.trim() : "",
-    fechaPago: typeof entrada.fechaPago === "string" ? entrada.fechaPago.trim() : "",
+    modalidadCobro: entrada.modalidadCobro === "mensual" ? "mensual" : "sesion",
+    diasFijos: normalizarDiasFijos(entrada.diasFijos),
+    horaFija: typeof entrada.horaFija === "string" ? entrada.horaFija.trim() : "",
     creadoEn: typeof entrada.creadoEn === "string" ? entrada.creadoEn : ahora,
     actualizadoEn: ahora,
   };
@@ -299,6 +334,29 @@ export function crearCita(datos = {}) {
     valor: Number.isFinite(valorNumero) && valorNumero >= 0 ? Math.round(valorNumero) : 0,
     notas: typeof entrada.notas === "string" ? entrada.notas.trim() : "",
     estado: estadoValido,
+    pagado: Boolean(entrada.pagado),
+    metodoPago: typeof entrada.metodoPago === "string" ? entrada.metodoPago.trim() : "",
+    fechaPago: typeof entrada.fechaPago === "string" ? entrada.fechaPago.trim() : "",
+    origenFijoFecha: typeof entrada.origenFijoFecha === "string" ? entrada.origenFijoFecha.trim() : "",
+    creadoEn: typeof entrada.creadoEn === "string" ? entrada.creadoEn : ahora,
+    actualizadoEn: ahora,
+  };
+}
+
+/**
+ * Crea un objeto PagoMensual vinculado a un paciente y un mes (YYYY-MM).
+ * @param {Partial<Record<string, unknown>>} [datos={}]
+ * @returns {object}
+ */
+export function crearPagoMensual(datos = {}) {
+  const entrada = datos && typeof datos === "object" && !Array.isArray(datos) ? datos : {};
+  const ahora = fechaHoy();
+  const valorNumero = Number(entrada.valor);
+  return {
+    id: entrada.id ? String(entrada.id) : generarId("men"),
+    pacienteId: typeof entrada.pacienteId === "string" ? entrada.pacienteId : "",
+    mes: typeof entrada.mes === "string" ? entrada.mes.trim() : ahora.slice(0, 7),
+    valor: Number.isFinite(valorNumero) && valorNumero >= 0 ? Math.round(valorNumero) : 0,
     pagado: Boolean(entrada.pagado),
     metodoPago: typeof entrada.metodoPago === "string" ? entrada.metodoPago.trim() : "",
     fechaPago: typeof entrada.fechaPago === "string" ? entrada.fechaPago.trim() : "",

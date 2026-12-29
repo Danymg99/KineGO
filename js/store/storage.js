@@ -2,16 +2,16 @@
 
 const CLAVE_DATOS = "app_fisio_datos";
 const CLAVE_COPIA_PREVIA = "app_fisio_copia_previa";
-const COLECCIONES_VALIDAS = new Set(["pacientes", "valoraciones", "citas"]);
+const COLECCIONES_VALIDAS = new Set(["pacientes", "valoraciones", "citas", "pagosMensuales"]);
 
 /**
  * Versión actual del esquema de datos persistidos.
  */
-export const VERSION_ESQUEMA = 3;
+export const VERSION_ESQUEMA = 4;
 
 /**
  * Devuelve la estructura vacía correspondiente a la versión actual del esquema.
- * @returns {{ schemaVersion: number, pacientes: Array<object>, valoraciones: Array<object>, citas: Array<object> }}
+ * @returns {{ schemaVersion: number, pacientes: Array<object>, valoraciones: Array<object>, citas: Array<object>, pagosMensuales: Array<object> }}
  */
 export function datosVacios() {
   return {
@@ -19,6 +19,7 @@ export function datosVacios() {
     pacientes: [],
     valoraciones: [],
     citas: [],
+    pagosMensuales: [],
   };
 }
 
@@ -31,6 +32,20 @@ function clonarPaciente(paciente) {
   if (typeof clon.servicio !== "string") {
     clon.servicio = "";
   }
+  clon.modalidadCobro = clon.modalidadCobro === "mensual" ? "mensual" : "sesion";
+  if (Array.isArray(clon.diasFijos)) {
+    const set = new Set();
+    for (const d of clon.diasFijos) {
+      const n = Number(d);
+      if (Number.isInteger(n) && n >= 0 && n <= 6) {
+        set.add(n);
+      }
+    }
+    clon.diasFijos = Array.from(set);
+  } else {
+    clon.diasFijos = [];
+  }
+  clon.horaFija = typeof clon.horaFija === "string" ? clon.horaFija : "";
   return clon;
 }
 
@@ -59,14 +74,27 @@ function clonarCita(cita) {
   clon.pagado = Boolean(clon.pagado);
   clon.metodoPago = typeof clon.metodoPago === "string" ? clon.metodoPago : "";
   clon.fechaPago = typeof clon.fechaPago === "string" ? clon.fechaPago : "";
+  clon.origenFijoFecha = typeof clon.origenFijoFecha === "string" ? clon.origenFijoFecha : "";
+  return clon;
+}
+
+function clonarPagoMensual(pago) {
+  const clon = { ...pago };
+  const valorNumero = Number(clon.valor);
+  clon.pacienteId = typeof clon.pacienteId === "string" ? clon.pacienteId : "";
+  clon.mes = typeof clon.mes === "string" ? clon.mes : "";
+  clon.valor = Number.isFinite(valorNumero) && valorNumero >= 0 ? Math.round(valorNumero) : 0;
+  clon.pagado = Boolean(clon.pagado);
+  clon.metodoPago = typeof clon.metodoPago === "string" ? clon.metodoPago : "";
+  clon.fechaPago = typeof clon.fechaPago === "string" ? clon.fechaPago : "";
   return clon;
 }
 
 /**
- * Migra un objeto de datos desde una versión anterior (v1 o v2) hasta VERSION_ESQUEMA (v3).
+ * Migra un objeto de datos desde una versión anterior (v1, v2 o v3) hasta VERSION_ESQUEMA (v4).
  * No muta el objeto original de entrada.
  * @param {unknown} crudo
- * @returns {{ schemaVersion: number, pacientes: Array<object>, valoraciones: Array<object>, citas: Array<object> }}
+ * @returns {{ schemaVersion: number, pacientes: Array<object>, valoraciones: Array<object>, citas: Array<object>, pagosMensuales: Array<object> }}
  */
 export function migrar(crudo) {
   if (!esObjetoPlano(crudo)) {
@@ -83,6 +111,7 @@ export function migrar(crudo) {
       pacientes,
       valoraciones: [],
       citas: [],
+      pagosMensuales: [],
     };
   }
 
@@ -95,17 +124,32 @@ export function migrar(crudo) {
       pacientes,
       valoraciones,
       citas: [],
+      pagosMensuales: [],
     };
   }
 
   const citasCrudas = Array.isArray(crudo.citas) ? crudo.citas : [];
   const citas = citasCrudas.filter(esObjetoPlano).map(clonarCita);
 
+  if (version < 4) {
+    return {
+      schemaVersion: VERSION_ESQUEMA,
+      pacientes,
+      valoraciones,
+      citas,
+      pagosMensuales: [],
+    };
+  }
+
+  const pagosCrudos = Array.isArray(crudo.pagosMensuales) ? crudo.pagosMensuales : [];
+  const pagosMensuales = pagosCrudos.filter(esObjetoPlano).map(clonarPagoMensual);
+
   return {
     schemaVersion: VERSION_ESQUEMA,
     pacientes,
     valoraciones,
     citas,
+    pagosMensuales,
   };
 }
 
@@ -222,6 +266,9 @@ export function eliminar(coleccion, id) {
     );
     datos.citas = datos.citas.filter(
       (cita) => cita && cita.pacienteId !== id
+    );
+    datos.pagosMensuales = datos.pagosMensuales.filter(
+      (pago) => pago && pago.pacienteId !== id
     );
   }
   return guardarDatos(datos);

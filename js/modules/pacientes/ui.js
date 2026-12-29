@@ -1,6 +1,13 @@
 /* Plantillas HTML y utilidades de presentación para el módulo de Pacientes. */
 
-import { ESTADOS_PACIENTE, SERVICIOS, etiquetaDeServicio } from "../../store/models.js";
+import {
+  DIAS_SEMANA,
+  ESTADOS_PACIENTE,
+  MODALIDADES_COBRO,
+  SERVICIOS,
+  etiquetaDeServicio,
+} from "../../store/models.js";
+import { formatearHora12h } from "../../utils/dates.js";
 import { escapar } from "../../utils/dom.js";
 import { formatearCOP, normalizarTexto } from "../../utils/format.js";
 import { htmlBloqueValoraciones } from "../valoraciones/index.js";
@@ -211,6 +218,9 @@ export function htmlFormularioPaciente(paciente, error = "") {
     tarifa: "",
     servicio: "",
     estado: "activo",
+    modalidadCobro: "sesion",
+    diasFijos: [],
+    horaFija: "",
   };
 
   const rutaCancelar = esEdicion
@@ -229,6 +239,28 @@ export function htmlFormularioPaciente(paciente, error = "") {
     const seleccionado = (valores.estado || "activo") === estado.codigo ? " selected" : "";
     return `<option value="${escapar(estado.codigo)}"${seleccionado}>${escapar(estado.etiqueta)}</option>`;
   }).join("");
+
+  const modalidadActual = valores.modalidadCobro === "mensual" ? "mensual" : "sesion";
+  const opcionesModalidadCobro = MODALIDADES_COBRO.map((mod) => {
+    const seleccionado = modalidadActual === mod.codigo ? " selected" : "";
+    return `<option value="${escapar(mod.codigo)}"${seleccionado}>${escapar(mod.etiqueta)}</option>`;
+  }).join("");
+
+  const diasSeleccionados = new Set(Array.isArray(valores.diasFijos) ? valores.diasFijos.map(Number) : []);
+  const diasHtml = DIAS_SEMANA.map((dia) => {
+    const checked = diasSeleccionados.has(dia.num) ? " checked" : "";
+    return `
+      <label class="dia-chip">
+        <input type="checkbox" name="diasFijos" value="${dia.num}"${checked}>
+        <span>${escapar(dia.corto)}</span>
+      </label>
+    `;
+  }).join("");
+
+  const ayudaTarifa =
+    modalidadActual === "mensual"
+      ? "Valor mensual acordado en pesos colombianos."
+      : "Valor por sesión (o mensual si eliges modalidad Mensual).";
 
   const errorHtml = error
     ? `<p class="form-error" role="alert" id="paciente-form-error">${escapar(error)}</p>`
@@ -320,17 +352,43 @@ export function htmlFormularioPaciente(paciente, error = "") {
         </div>
 
         <div class="form-group">
-          <label class="form-label" for="pac-tarifa">Tarifa por sesión (COP)</label>
+          <label class="form-label" for="pac-modalidad-cobro">Modalidad de cobro</label>
+          <select id="pac-modalidad-cobro" name="modalidadCobro" class="form-select">
+            ${opcionesModalidadCobro}
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="pac-tarifa">Tarifa (COP)</label>
           <input
             id="pac-tarifa"
             name="tarifa"
             class="form-input"
             type="number"
             min="0"
-            step="1000"
+            step="1"
             inputmode="numeric"
             value="${escapar(tarifaValor)}"
-            placeholder="Ej. 80000"
+            placeholder="Ej. 80000 (sin puntos)"
+          >
+          <span class="view-subtitle">${escapar(ayudaTarifa)}</span>
+        </div>
+
+        <div class="form-group">
+          <span class="form-label">Días habituales (horario fijo opcional)</span>
+          <div class="dias-grid" role="group" aria-label="Días habituales">
+            ${diasHtml}
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="pac-hora-fija">Hora habitual</label>
+          <input
+            id="pac-hora-fija"
+            name="horaFija"
+            class="form-input"
+            type="time"
+            value="${escapar(valores.horaFija || "")}"
           >
         </div>
 
@@ -383,6 +441,18 @@ export function htmlFichaPaciente(paciente) {
     ? `<a class="ficha-telefono" href="tel:${escapar(telefonoLimpio)}">${escapar(paciente.telefono)}</a>`
     : escapar(paciente.telefono || "No registrado");
 
+  const esMensual = paciente.modalidadCobro === "mensual";
+  const modalidadBadge = esMensual
+    ? `<span class="badge badge--mensual">Mensual</span>`
+    : `<span class="badge badge--sin-definir">Por sesión</span>`;
+
+  const diasFijosLista = Array.isArray(paciente.diasFijos) ? paciente.diasFijos.map(Number) : [];
+  const etiquetasDias = DIAS_SEMANA.filter((d) => diasFijosLista.includes(d.num)).map((d) => d.etiqueta);
+  const horarioFijoTexto =
+    etiquetasDias.length > 0
+      ? `${etiquetasDias.join(", ")}${paciente.horaFija ? ` · ${formatearHora12h(paciente.horaFija)}` : ""}`
+      : "";
+
   return `
     <section class="view">
       <div class="view-header">
@@ -390,6 +460,7 @@ export function htmlFichaPaciente(paciente) {
         <div class="acciones-fila">
           <span class="badge ${claseBadgeEstado(estadoCodigo)}">${estadoEtiqueta}</span>
           <span class="badge ${claseBadgeServicio(servicioCodigo)}">${servicioEtiqueta}</span>
+          ${esMensual ? `<span class="badge badge--mensual">Mensual</span>` : ""}
         </div>
       </div>
 
@@ -407,9 +478,18 @@ export function htmlFichaPaciente(paciente) {
           <span class="ficha-dato__valor">${escapar(paciente.direccion || "No registrada")}</span>
         </div>
         <div class="ficha-dato">
-          <span class="ficha-dato__label">Tarifa por sesión</span>
-          <span class="ficha-dato__valor">${tarifa}</span>
+          <span class="ficha-dato__label">${esMensual ? "Tarifa mensual" : "Tarifa por sesión"}</span>
+          <span class="ficha-dato__valor">${tarifa} ${modalidadBadge}</span>
         </div>
+        ${
+          horarioFijoTexto
+            ? `
+        <div class="ficha-dato">
+          <span class="ficha-dato__label">Horario fijo</span>
+          <span class="ficha-dato__valor">${escapar(horarioFijoTexto)}</span>
+        </div>`
+            : ""
+        }
         <div class="ficha-dato">
           <span class="ficha-dato__label">Diagnóstico</span>
           <span class="ficha-dato__valor">${escapar(paciente.diagnostico || "No registrado")}</span>

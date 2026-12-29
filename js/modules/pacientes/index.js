@@ -140,6 +140,11 @@ function registrarEventosDelegados() {
       return;
     }
 
+    const diasFijos = datosForm
+      .getAll("diasFijos")
+      .map((d) => Number(d))
+      .filter((n) => Number.isInteger(n) && n >= 0 && n <= 6);
+
     const paciente = crearPaciente({
       ...(existente || {}),
       id: existente ? existente.id : undefined,
@@ -153,6 +158,9 @@ function registrarEventosDelegados() {
       tarifa: Math.round(tarifaNumero),
       servicio: String(datosForm.get("servicio") || ""),
       estado: String(datosForm.get("estado") || "activo"),
+      modalidadCobro: String(datosForm.get("modalidadCobro") || "sesion"),
+      diasFijos,
+      horaFija: String(datosForm.get("horaFija") || ""),
     });
 
     const guardado = guardar("pacientes", paciente);
