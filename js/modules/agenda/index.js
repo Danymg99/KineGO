@@ -153,6 +153,12 @@ function htmlTarjetaCita(cita, pacientesMap, { compacta = false, mostrarFecha = 
         </div>
       `;
     }
+  } else if (soloLectura && cita.estado === "listo" && paciente && paciente.id) {
+    accionesHtml = `
+      <div class="cita-card__acciones cita-card__acciones--compacta">
+        <a class="btn btn-secondary btn-sm" href="#pacientes/${escapar(encodeURIComponent(paciente.id))}/evolucion/nueva">+ Evolución</a>
+      </div>
+    `;
   }
 
   return `

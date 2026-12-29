@@ -2,16 +2,16 @@
 
 const CLAVE_DATOS = "app_fisio_datos";
 const CLAVE_COPIA_PREVIA = "app_fisio_copia_previa";
-const COLECCIONES_VALIDAS = new Set(["pacientes", "valoraciones", "citas", "pagosMensuales"]);
+const COLECCIONES_VALIDAS = new Set(["pacientes", "valoraciones", "citas", "pagosMensuales", "evoluciones"]);
 
 /**
  * Versión actual del esquema de datos persistidos.
  */
-export const VERSION_ESQUEMA = 4;
+export const VERSION_ESQUEMA = 5;
 
 /**
  * Devuelve la estructura vacía correspondiente a la versión actual del esquema.
- * @returns {{ schemaVersion: number, pacientes: Array<object>, valoraciones: Array<object>, citas: Array<object>, pagosMensuales: Array<object> }}
+ * @returns {{ schemaVersion: number, pacientes: Array<object>, valoraciones: Array<object>, citas: Array<object>, pagosMensuales: Array<object>, evoluciones: Array<object> }}
  */
 export function datosVacios() {
   return {
@@ -20,6 +20,7 @@ export function datosVacios() {
     valoraciones: [],
     citas: [],
     pagosMensuales: [],
+    evoluciones: [],
   };
 }
 
@@ -90,11 +91,28 @@ function clonarPagoMensual(pago) {
   return clon;
 }
 
+function clonarEvolucion(evolucion) {
+  const clon = { ...evolucion };
+  clon.pacienteId = typeof clon.pacienteId === "string" ? clon.pacienteId : "";
+  clon.citaId = typeof clon.citaId === "string" ? clon.citaId : "";
+  clon.servicio = typeof clon.servicio === "string" ? clon.servicio : "";
+  clon.fecha = typeof clon.fecha === "string" ? clon.fecha : "";
+  if (clon.dolorEva !== undefined && clon.dolorEva !== null && String(clon.dolorEva).trim() !== "") {
+    const n = Number(clon.dolorEva);
+    clon.dolorEva = Number.isFinite(n) && n >= 0 && n <= 10 ? n : "";
+  } else {
+    clon.dolorEva = "";
+  }
+  clon.resumen = typeof clon.resumen === "string" ? clon.resumen : "";
+  clon.planProxima = typeof clon.planProxima === "string" ? clon.planProxima : "";
+  return clon;
+}
+
 /**
- * Migra un objeto de datos desde una versión anterior (v1, v2 o v3) hasta VERSION_ESQUEMA (v4).
+ * Migra un objeto de datos desde una versión anterior (v1, v2, v3 o v4) hasta VERSION_ESQUEMA (v5).
  * No muta el objeto original de entrada.
  * @param {unknown} crudo
- * @returns {{ schemaVersion: number, pacientes: Array<object>, valoraciones: Array<object>, citas: Array<object>, pagosMensuales: Array<object> }}
+ * @returns {{ schemaVersion: number, pacientes: Array<object>, valoraciones: Array<object>, citas: Array<object>, pagosMensuales: Array<object>, evoluciones: Array<object> }}
  */
 export function migrar(crudo) {
   if (!esObjetoPlano(crudo)) {
@@ -112,6 +130,7 @@ export function migrar(crudo) {
       valoraciones: [],
       citas: [],
       pagosMensuales: [],
+      evoluciones: [],
     };
   }
 
@@ -125,6 +144,7 @@ export function migrar(crudo) {
       valoraciones,
       citas: [],
       pagosMensuales: [],
+      evoluciones: [],
     };
   }
 
@@ -138,11 +158,26 @@ export function migrar(crudo) {
       valoraciones,
       citas,
       pagosMensuales: [],
+      evoluciones: [],
     };
   }
 
   const pagosCrudos = Array.isArray(crudo.pagosMensuales) ? crudo.pagosMensuales : [];
   const pagosMensuales = pagosCrudos.filter(esObjetoPlano).map(clonarPagoMensual);
+
+  if (version < 5) {
+    return {
+      schemaVersion: VERSION_ESQUEMA,
+      pacientes,
+      valoraciones,
+      citas,
+      pagosMensuales,
+      evoluciones: [],
+    };
+  }
+
+  const evolucionesCrudas = Array.isArray(crudo.evoluciones) ? crudo.evoluciones : [];
+  const evoluciones = evolucionesCrudas.filter(esObjetoPlano).map(clonarEvolucion);
 
   return {
     schemaVersion: VERSION_ESQUEMA,
@@ -150,6 +185,7 @@ export function migrar(crudo) {
     valoraciones,
     citas,
     pagosMensuales,
+    evoluciones,
   };
 }
 
@@ -269,6 +305,9 @@ export function eliminar(coleccion, id) {
     );
     datos.pagosMensuales = datos.pagosMensuales.filter(
       (pago) => pago && pago.pacienteId !== id
+    );
+    datos.evoluciones = datos.evoluciones.filter(
+      (evolucion) => evolucion && evolucion.pacienteId !== id
     );
   }
   return guardarDatos(datos);

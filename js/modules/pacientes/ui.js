@@ -10,6 +10,7 @@ import {
 import { formatearHora12h } from "../../utils/dates.js";
 import { escapar } from "../../utils/dom.js";
 import { formatearCOP, normalizarTexto } from "../../utils/format.js";
+import { htmlBloqueEvoluciones } from "../evoluciones/index.js";
 import { htmlBloqueValoraciones } from "../valoraciones/index.js";
 
 /**
@@ -506,6 +507,8 @@ export function htmlFichaPaciente(paciente) {
       </div>
 
       ${htmlBloqueValoraciones(paciente)}
+
+      ${htmlBloqueEvoluciones(paciente)}
 
       <div class="zona-peligro">
         <button

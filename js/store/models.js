@@ -364,3 +364,32 @@ export function crearPagoMensual(datos = {}) {
     actualizadoEn: ahora,
   };
 }
+
+/**
+ * Crea un objeto Evolución de sesión vinculado a un paciente.
+ * @param {Partial<Record<string, unknown>>} [datos={}]
+ * @returns {object}
+ */
+export function crearEvolucion(datos = {}) {
+  const entrada = datos && typeof datos === "object" && !Array.isArray(datos) ? datos : {};
+  const ahora = fechaHoy();
+  let dolorEva = "";
+  if (entrada.dolorEva !== undefined && entrada.dolorEva !== null && String(entrada.dolorEva).trim() !== "") {
+    const n = Number(entrada.dolorEva);
+    if (Number.isFinite(n) && n >= 0 && n <= 10) {
+      dolorEva = n;
+    }
+  }
+  return {
+    id: entrada.id ? String(entrada.id) : generarId("evo"),
+    pacienteId: typeof entrada.pacienteId === "string" ? entrada.pacienteId : "",
+    citaId: typeof entrada.citaId === "string" ? entrada.citaId.trim() : "",
+    servicio: typeof entrada.servicio === "string" ? entrada.servicio.trim() : "",
+    fecha: typeof entrada.fecha === "string" && entrada.fecha.trim() ? entrada.fecha.trim() : ahora,
+    dolorEva,
+    resumen: typeof entrada.resumen === "string" ? entrada.resumen.trim() : "",
+    planProxima: typeof entrada.planProxima === "string" ? entrada.planProxima.trim() : "",
+    creadoEn: typeof entrada.creadoEn === "string" ? entrada.creadoEn : ahora,
+    actualizadoEn: ahora,
+  };
+}

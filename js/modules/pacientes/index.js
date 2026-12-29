@@ -3,6 +3,7 @@
 import { registrarVista } from "../../router.js";
 import { crearPaciente } from "../../store/models.js";
 import { eliminar, guardar, listar, obtener } from "../../store/storage.js";
+import { renderRutaEvolucion } from "../evoluciones/index.js";
 import { renderRutaValoracion } from "../valoraciones/index.js";
 import {
   filtrarPacientes,
@@ -191,6 +192,12 @@ export function iniciarModuloPacientes() {
       if (params.length >= 2 && params[1] === "valoracion") {
         const paciente = obtener("pacientes", params[0]);
         renderRutaValoracion(paciente, params.slice(2));
+        return;
+      }
+
+      if (params.length >= 2 && params[1] === "evolucion") {
+        const paciente = obtener("pacientes", params[0]);
+        renderRutaEvolucion(paciente, params.slice(2));
         return;
       }
 

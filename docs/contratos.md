@@ -20,12 +20,12 @@ Este documento define las firmas exactas y las reglas de datos que comparten tod
 
 Único módulo que accede a `localStorage`.
 
-- `VERSION_ESQUEMA = 4` (`number`)
-- `datosVacios()` → `{ schemaVersion: 4, pacientes: [], valoraciones: [], citas: [], pagosMensuales: [] }`
+- `VERSION_ESQUEMA = 5` (`number`)
+- `datosVacios()` → `{ schemaVersion: 5, pacientes: [], valoraciones: [], citas: [], pagosMensuales: [], evoluciones: [] }`
 - `migrar(crudo)` → `object`:
-  - Convierte respaldos v1 (`pacientes`), v2 (`pacientes`, `valoraciones`) y v3 (`citas`) al esquema v4 agregando `pagosMensuales: []` y normalizando `modalidadCobro`, `diasFijos`, `horaFija` en pacientes y `origenFijoFecha` en citas.
+  - Convierte respaldos v1–v4 al esquema v5 agregando `evoluciones: []` y normalizando las colecciones anteriores.
   - Si `crudo` no es un objeto válido, devuelve `datosVacios()`.
-- `cargarDatos()` → `{ schemaVersion, pacientes, valoraciones, citas, pagosMensuales }`
+- `cargarDatos()` → `{ schemaVersion, pacientes, valoraciones, citas, pagosMensuales, evoluciones }`
   - Lee desde `localStorage`, parsea JSON y aplica `migrar()`.
 - `guardarDatos(datos)` → `boolean`
   - Normaliza con `migrar(datos)` y persiste en `localStorage`.
@@ -40,7 +40,7 @@ Este documento define las firmas exactas y las reglas de datos que comparten tod
   - Devuelve el `item` guardado, o `null` si la colección es inválida, falta `item.id` o falla la persistencia.
 - `eliminar(coleccion, id)` → `boolean`
   - Elimina el elemento con `item.id === id`. Devuelve `true` si eliminó un registro y `false` en caso contrario.
-  - **Integridad referencial (sin huérfanos)**: cuando `coleccion === "pacientes"`, elimina en cascada todas las entradas de `valoraciones`, `citas` y `pagosMensuales` cuyo `pacienteId === id` dentro de la misma escritura a `localStorage`.
+  - **Integridad referencial (sin huérfanos)**: cuando `coleccion === "pacientes"`, elimina en cascada todas las entradas de `valoraciones`, `citas`, `pagosMensuales` y `evoluciones` cuyo `pacienteId === id` dentro de la misma escritura a `localStorage`.
   - La confirmación previa al usuario se ejecuta en la UI **antes** de invocar `eliminar()`.
 
 ---
@@ -56,6 +56,7 @@ Contrato para exportar, validar e importar respaldos JSON en versiones `v1` y `v
     valoraciones: 2,
     citas: 3,
     pagosMensuales: 4,
+    evoluciones: 5,
   };
   ```
 - `exportarRespaldo()` → `object`
@@ -218,6 +219,23 @@ Fábrica: `crearPagoMensual(datos = {})` → `object`
 | `creadoEn` | `string` | Fecha local `YYYY-MM-DD` |
 | `actualizadoEn` | `string` | Fecha local `YYYY-MM-DD` |
 
+### Modelo `Evolucion`
+
+Fábrica: `crearEvolucion(datos = {})` → `object`
+
+| Campo | Tipo | Descripción |
+| :--- | :--- | :--- |
+| `id` | `string` | Identificador único (`prefijo "evo"`) |
+| `pacienteId` | `string` | Referencia a `paciente.id` |
+| `citaId` | `string` | Opcional: referencia a `cita.id` |
+| `servicio` | `string` | Servicio de la sesión |
+| `fecha` | `string` | Fecha local `YYYY-MM-DD` (default `fechaHoy()`) |
+| `dolorEva` | `number\|string` | Dolor EVA `0..10` o `""` |
+| `resumen` | `string` | Resumen de la sesión (**obligatorio** en UI) |
+| `planProxima` | `string` | Plan opcional para la próxima sesión |
+| `creadoEn` | `string` | Fecha local `YYYY-MM-DD` |
+| `actualizadoEn` | `string` | Fecha local `YYYY-MM-DD` |
+
 ---
 
 ## 4. `js/router.js`
@@ -281,3 +299,14 @@ Navegación por hash con formato `#vista/param1/param2`.
 - `iniciarModuloFinanzas()` → `void`
   - Registra la vista `#finanzas` en `router.js` y los listeners delegados en `document`.
   - Muestra las citas con `estado === "listo"` filtrables por periodo (`hoy`, `semana`, `mes`) y estado de cobro (`todas`, `pendientes`, `pagadas`), con resumen de **Total**, **Cobrado** y **Por cobrar** y botones para marcar pago por método o desmarcar.
+
+---
+
+## 10. Módulo `evoluciones` (`js/modules/evoluciones/index.js`)
+
+- `htmlBloqueEvoluciones(paciente)` → `string`
+  - Devuelve el bloque de historial de evoluciones para la ficha del paciente.
+- `renderRutaEvolucion(paciente, params)` → `void`
+  - Renderiza `#pacientes/ID/evolucion/nueva` o `#pacientes/ID/evolucion/EVO_ID`.
+- `iniciarModuloEvoluciones()` → `void`
+  - Registra los listeners delegados en `document` para crear, editar y eliminar evoluciones.

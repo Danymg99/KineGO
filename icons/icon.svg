@@ -1,0 +1,7 @@
+<!-- Ícono SVG vectorial principal de la PWA KineGo (usado en manifest y pestaña). -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="KineGo">
+  <rect width="512" height="512" rx="112" fill="#0f766e"/>
+  <rect x="212" y="108" width="88" height="296" rx="24" fill="#ffffff"/>
+  <rect x="108" y="212" width="296" height="88" rx="24" fill="#ffffff"/>
+  <path d="M126 256h64l24-48 44 102 28-54h100" fill="none" stroke="#0f766e" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

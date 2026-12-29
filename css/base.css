@@ -1,16 +1,16 @@
-/* Variables de diseño, reinicio mínimo y estructura móvil base (390px) para APP FISIO. */
+/* Variables de diseño (estilo Android Material 3), reinicio mínimo y estructura móvil para KineGo. */
 
 :root {
   --color-primario: #0f766e;
   --color-primario-oscuro: #0b5a54;
-  --color-primario-suave: #dff2f0;
-  --color-fondo: #eff4f4;
+  --color-primario-suave: #ccebe7;
+  --color-fondo: #f3f7f6;
   --color-superficie: #ffffff;
-  --color-superficie-alt: #f7fafa;
-  --color-texto: #0d1d1c;
-  --color-texto-suave: #3d5250;
-  --color-borde: #c2d1cf;
-  --color-borde-fuerte: #95aba8;
+  --color-superficie-alt: #e9f1f0;
+  --color-texto: #10201f;
+  --color-texto-suave: #405553;
+  --color-borde: #d4e0de;
+  --color-borde-fuerte: #9ab0ad;
 
   --color-peligro: #b91c1c;
   --color-peligro-oscuro: #991b1b;
@@ -39,9 +39,9 @@
   --espacio-lg: 1.25rem;
   --espacio-xl: 1.5rem;
 
-  --radio-sm: 0.5rem;
-  --radio-md: 0.75rem;
-  --radio-lg: 1rem;
+  --radio-sm: 0.875rem;
+  --radio-md: 1.25rem;
+  --radio-lg: 1.5rem;
   --radio-pill: 999px;
 
   --sombra-sm: 0 1px 3px rgba(13, 29, 28, 0.1);

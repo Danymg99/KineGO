@@ -1,7 +1,8 @@
-/* Punto de entrada principal de APP FISIO: registra vistas base, respaldos JSON, módulos y router. */
+/* Punto de entrada principal de KineGo: registra vistas base, respaldos JSON, módulos y router. */
 
 import { registrarVista, iniciarRouter } from "./router.js";
 import { iniciarModuloAgenda, htmlBloqueAgendaInicio } from "./modules/agenda/index.js";
+import { iniciarModuloEvoluciones } from "./modules/evoluciones/index.js";
 import { iniciarModuloFinanzas } from "./modules/finanzas/index.js";
 import { iniciarModuloPacientes } from "./modules/pacientes/index.js";
 import { iniciarModuloValoraciones } from "./modules/valoraciones/index.js";
@@ -31,7 +32,7 @@ function descargarRespaldoJSON() {
   const url = URL.createObjectURL(blob);
   const enlace = document.createElement("a");
   enlace.href = url;
-  enlace.download = `app-fisio-respaldo-${fechaHoy()}.json`;
+  enlace.download = `kinego-respaldo-${fechaHoy()}.json`;
   document.body.appendChild(enlace);
   enlace.click();
   enlace.remove();
@@ -142,12 +143,13 @@ function registrarVistasBase() {
       const totalValoraciones = listar("valoraciones").length;
       const totalCitas = listar("citas").length;
       const totalMensualidades = listar("pagosMensuales").length;
+      const totalEvoluciones = listar("evoluciones").length;
 
       contenedor.innerHTML = `
         <section class="view">
           <div class="card form-stack">
             <h2 class="view-title">Respaldo de datos</h2>
-            <p class="view-subtitle">Guarda una copia en JSON en tu dispositivo o restaura un respaldo anterior (compatible con v1, v2, v3 y v4).</p>
+            <p class="view-subtitle">Guarda una copia en JSON en tu dispositivo o restaura un respaldo anterior (compatible con v1, v2, v3, v4 y v5).</p>
             <div class="acciones-fila">
               <button type="button" class="btn btn-primary btn-block" data-respaldo-exportar>Exportar respaldo JSON</button>
               <button type="button" class="btn btn-secondary btn-block" data-respaldo-importar>Importar respaldo JSON</button>
@@ -175,6 +177,10 @@ function registrarVistasBase() {
                 <span class="ficha-dato__label">Mensualidades</span>
                 <span class="ficha-dato__valor">${escapar(totalMensualidades)}</span>
               </div>
+              <div class="ficha-dato">
+                <span class="ficha-dato__label">Evoluciones</span>
+                <span class="ficha-dato__valor">${escapar(totalEvoluciones)}</span>
+              </div>
             </div>
           </div>
         </section>
@@ -196,15 +202,34 @@ function evitarCambioNumeroConRueda() {
   );
 }
 
+function registrarServiceWorker() {
+  if (!("serviceWorker" in navigator)) {
+    return;
+  }
+  const esLocal =
+    window.location.hostname === "localhost" ||
+    window.location.hostname === "127.0.0.1";
+  if (window.location.protocol !== "https:" && !esLocal) {
+    return;
+  }
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(() => {
+      /* En entornos sin soporte de SW la app sigue funcionando con normalidad. */
+    });
+  });
+}
+
 function iniciarApp() {
   evitarCambioNumeroConRueda();
   registrarEventosRespaldo();
   registrarVistasBase();
   iniciarModuloAgenda();
+  iniciarModuloEvoluciones();
   iniciarModuloFinanzas();
   iniciarModuloPacientes();
   iniciarModuloValoraciones();
   iniciarRouter();
+  registrarServiceWorker();
 }
 
 iniciarApp();
