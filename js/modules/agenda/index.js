@@ -13,6 +13,15 @@ import {
 } from "../../utils/dates.js";
 import { escapar } from "../../utils/dom.js";
 import { formatearCOP } from "../../utils/format.js";
+import {
+  HORA_MAX_LABORAL,
+  HORA_MIN_LABORAL,
+  MAX_TARIFA,
+  validarFecha,
+  validarHoraLaboral,
+  validarTarifa,
+  validarTextoOpcional,
+} from "../../utils/validate.js";
 
 const DURACIONES_CITA = ["45 min", "1 hora"];
 const MODALIDADES_CITA = ["Domicilio", "Consultorio"];
@@ -406,12 +415,12 @@ function htmlFormularioCita(cita = null, origenFijoFecha = "") {
 
         <div class="form-group">
           <label class="form-label" for="cita-fecha">Fecha <span aria-hidden="true">*</span></label>
-          <input id="cita-fecha" name="fecha" class="form-input" type="date" value="${escapar(valores.fecha)}" required>
+          <input id="cita-fecha" name="fecha" class="form-input" type="date" min="${escapar(fechaHoy())}" value="${escapar(valores.fecha)}" required>
         </div>
 
         <div class="form-group">
-          <label class="form-label" for="cita-hora">Hora <span aria-hidden="true">*</span></label>
-          <input id="cita-hora" name="hora" class="form-input" type="time" value="${escapar(valores.hora)}" required>
+          <label class="form-label" for="cita-hora">Hora (5:00 a. m. a 7:00 p. m.) <span aria-hidden="true">*</span></label>
+          <input id="cita-hora" name="hora" class="form-input" type="time" min="${HORA_MIN_LABORAL}" max="${HORA_MAX_LABORAL}" value="${escapar(valores.hora)}" required>
         </div>
 
         <div class="form-group">
@@ -436,10 +445,11 @@ function htmlFormularioCita(cita = null, origenFijoFecha = "") {
             class="form-input"
             type="number"
             min="0"
+            max="${MAX_TARIFA}"
             step="1"
             inputmode="numeric"
             value="${escapar(valorTexto)}"
-            placeholder="Ej. 80000 (sin puntos)"
+            placeholder="Ej. 80000 (0 si es gratis)"
           >
         </div>
 
@@ -595,22 +605,36 @@ function registrarEventosAgenda() {
       return;
     }
 
-    const fecha = String(datosForm.get("fecha") || "").trim();
-    if (!fecha) {
-      mostrarErrorCita("Selecciona la fecha de la cita.");
+    const vFecha = validarFecha(datosForm.get("fecha"), {
+      fechaMinima: fechaHoy(),
+      etiqueta: "La fecha de la cita",
+    });
+    if (!vFecha.valido) {
+      mostrarErrorCita(vFecha.error);
       return;
     }
+    const fecha = vFecha.valor;
 
-    const hora = String(datosForm.get("hora") || "").trim();
-    if (!hora) {
-      mostrarErrorCita("Selecciona la hora de la cita.");
+    const vHora = validarHoraLaboral(datosForm.get("hora"), { requerida: true });
+    if (!vHora.valido) {
+      mostrarErrorCita(vHora.error);
       return;
     }
+    const hora = vHora.valor;
 
-    const valorTexto = String(datosForm.get("valor") || "").trim();
-    const valorNumero = valorTexto === "" ? 0 : Number(valorTexto);
-    if (!Number.isFinite(valorNumero) || valorNumero < 0) {
-      mostrarErrorCita("El valor debe ser un número mayor o igual a 0.");
+    const vValor = validarTarifa(datosForm.get("valor"), "El valor");
+    if (!vValor.valido) {
+      mostrarErrorCita(vValor.error);
+      return;
+    }
+    const valorNumero = vValor.valor;
+
+    const vNotas = validarTextoOpcional(datosForm.get("notas"), {
+      etiqueta: "Las notas",
+      max: 400,
+    });
+    if (!vNotas.valido) {
+      mostrarErrorCita(vNotas.error);
       return;
     }
 
@@ -626,7 +650,7 @@ function registrarEventosAgenda() {
       duracion: String(datosForm.get("duracion") || ""),
       modalidad: String(datosForm.get("modalidad") || ""),
       valor: Math.round(valorNumero),
-      notas: String(datosForm.get("notas") || ""),
+      notas: vNotas.valor,
       origenFijoFecha: origenFijoFecha || (existente ? existente.origenFijoFecha : ""),
     });
 

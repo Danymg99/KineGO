@@ -1,6 +1,14 @@
 /* Generación declarativa y validación del formulario de valoraciones según CAMPOS_VALORACION. */
 
+import { fechaHoy } from "../../utils/dates.js";
 import { escapar } from "../../utils/dom.js";
+import {
+  MAX_TARIFA,
+  validarFecha,
+  validarTarifa,
+  validarTextoObligatorio,
+  validarTextoOpcional,
+} from "../../utils/validate.js";
 import { CAMPOS_VALORACION, etiquetaDeServicio } from "../../store/models.js";
 
 /**
@@ -141,7 +149,7 @@ export function renderFormularioValoracion({
 
       <div class="form-group">
         <label class="form-label" for="val-fecha">Fecha <span aria-hidden="true">*</span></label>
-        <input class="form-input" type="date" id="val-fecha" name="fecha" value="${escapar(fecha)}" required>
+        <input class="form-input" type="date" id="val-fecha" name="fecha" value="${escapar(fecha)}"${valoracionId ? "" : ` min="${escapar(fechaHoy())}"`} required>
         <span class="form-error" data-error-campo="fecha" role="alert" hidden></span>
       </div>
 
@@ -196,8 +204,12 @@ export function extraerYValidarValoracion(form) {
     }
   };
 
-  if (!fecha) {
-    registrarError("fecha", "Selecciona la fecha de la valoración.", "fecha");
+  const vFecha = validarFecha(fecha, {
+    fechaMinima: valoracionId ? null : fechaHoy(),
+    etiqueta: "La fecha de la valoración",
+  });
+  if (!vFecha.valido) {
+    registrarError("fecha", vFecha.error, "fecha");
   }
 
   if (!servicioValido(servicio)) {
@@ -220,28 +232,44 @@ export function extraerYValidarValoracion(form) {
     const crudo = leer(nombreControl).trim();
 
     if (campo.tipo === "numero") {
-      if (crudo === "") {
+      if (campo.id === "valor") {
+        const vValor = validarTarifa(crudo, campo.etiqueta);
+        if (!vValor.valido) {
+          registrarError(campo.id, vValor.error, nombreControl);
+        } else {
+          datos[campo.id] = crudo === "" ? "" : vValor.valor;
+        }
+      } else if (crudo === "") {
         if (campo.requerido) {
           registrarError(campo.id, "Este campo es obligatorio.", nombreControl);
         }
         datos[campo.id] = "";
       } else {
         const numero = Number(crudo.replace(",", "."));
+        const maxPermitido = campo.max !== undefined ? campo.max : MAX_TARIFA;
         if (!Number.isFinite(numero)) {
           registrarError(campo.id, "Ingresa un número válido.", nombreControl);
         } else if (campo.min !== undefined && numero < campo.min) {
           registrarError(campo.id, `Debe ser mayor o igual a ${campo.min}.`, nombreControl);
-        } else if (campo.max !== undefined && numero > campo.max) {
-          registrarError(campo.id, `Debe ser menor o igual a ${campo.max}.`, nombreControl);
+        } else if (numero > maxPermitido) {
+          registrarError(campo.id, `Debe ser menor o igual a ${maxPermitido}.`, nombreControl);
         } else {
           datos[campo.id] = numero;
         }
       }
-    } else {
+    } else if (campo.tipo === "select") {
       if (campo.requerido && !crudo) {
         registrarError(campo.id, "Este campo es obligatorio.", nombreControl);
       }
       datos[campo.id] = crudo;
+    } else {
+      const check = campo.requerido
+        ? validarTextoObligatorio(crudo, { etiqueta: campo.etiqueta, max: 1000 })
+        : validarTextoOpcional(crudo, { etiqueta: campo.etiqueta, max: 1000 });
+      if (!check.valido) {
+        registrarError(campo.id, check.error, nombreControl);
+      }
+      datos[campo.id] = check.valido ? check.valor : crudo;
     }
   }
 

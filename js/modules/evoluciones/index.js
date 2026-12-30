@@ -4,6 +4,11 @@ import { crearEvolucion, etiquetaDeServicio } from "../../store/models.js";
 import { eliminar, guardar, listar, obtener } from "../../store/storage.js";
 import { fechaHoy } from "../../utils/dates.js";
 import { escapar } from "../../utils/dom.js";
+import {
+  validarFecha,
+  validarTextoObligatorio,
+  validarTextoOpcional,
+} from "../../utils/validate.js";
 
 let iniciado = false;
 
@@ -153,7 +158,7 @@ function htmlFormularioEvolucion({ paciente, evolucion = null }) {
 
       <div class="form-group">
         <label class="form-label" for="evo-fecha">Fecha <span aria-hidden="true">*</span></label>
-        <input class="form-input" type="date" id="evo-fecha" name="fecha" value="${escapar(fecha)}" required>
+        <input class="form-input" type="date" id="evo-fecha" name="fecha" value="${escapar(fecha)}"${evolucion ? "" : ` min="${escapar(fechaHoy())}"`} required>
       </div>
 
       <div class="form-group">
@@ -308,8 +313,12 @@ function manejarSubmitEvolucion(event) {
   const resumen = String(datosForm.get("resumen") || "").trim();
   const planProxima = String(datosForm.get("planProxima") || "").trim();
 
-  if (!fecha) {
-    mostrarErrorEvolucion(form, "Selecciona la fecha de la evolución.");
+  const vFecha = validarFecha(fecha, {
+    fechaMinima: evolucionId ? null : fechaHoy(),
+    etiqueta: "La fecha de la evolución",
+  });
+  if (!vFecha.valido) {
+    mostrarErrorEvolucion(form, vFecha.error);
     const campo = form.querySelector("#evo-fecha");
     if (campo) {
       campo.focus();
@@ -331,9 +340,26 @@ function manejarSubmitEvolucion(event) {
     dolorEva = evaNum;
   }
 
-  if (!resumen) {
-    mostrarErrorEvolucion(form, "El resumen de la sesión es obligatorio.");
+  const vResumen = validarTextoObligatorio(resumen, {
+    etiqueta: "El resumen de la sesión",
+    max: 1000,
+  });
+  if (!vResumen.valido) {
+    mostrarErrorEvolucion(form, vResumen.error);
     const campo = form.querySelector("#evo-resumen");
+    if (campo) {
+      campo.focus();
+    }
+    return;
+  }
+
+  const vPlan = validarTextoOpcional(planProxima, {
+    etiqueta: "El plan para próxima sesión",
+    max: 600,
+  });
+  if (!vPlan.valido) {
+    mostrarErrorEvolucion(form, vPlan.error);
+    const campo = form.querySelector("#evo-plan");
     if (campo) {
       campo.focus();
     }

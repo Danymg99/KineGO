@@ -6,6 +6,15 @@ import { eliminar, guardar, listar, obtener } from "../../store/storage.js";
 import { renderRutaEvolucion } from "../evoluciones/index.js";
 import { renderRutaValoracion } from "../valoraciones/index.js";
 import {
+  validarBarrio,
+  validarDireccionCO,
+  validarHoraLaboral,
+  validarNombre,
+  validarTarifa,
+  validarTelefonoCO,
+  validarTextoOpcional,
+} from "../../utils/validate.js";
+import {
   filtrarPacientes,
   htmlFichaPaciente,
   htmlFormularioPaciente,
@@ -102,23 +111,37 @@ function registrarEventosDelegados() {
     }
     evento.preventDefault();
 
-    const campoNombre = form.querySelector("#pac-nombre");
-    const campoTarifa = form.querySelector("#pac-tarifa");
-    if (campoNombre) {
-      campoNombre.removeAttribute("aria-invalid");
-    }
-    if (campoTarifa) {
-      campoTarifa.removeAttribute("aria-invalid");
+    const limpiarInvalidos = [
+      "#pac-nombre",
+      "#pac-telefono",
+      "#pac-zona",
+      "#pac-direccion",
+      "#pac-tarifa",
+      "#pac-hora-fija",
+      "#pac-diagnostico",
+      "#pac-objetivo",
+    ];
+    for (const sel of limpiarInvalidos) {
+      const el = form.querySelector(sel);
+      if (el) {
+        el.removeAttribute("aria-invalid");
+      }
     }
 
-    const datosForm = new FormData(form);
-    const nombre = String(datosForm.get("nombre") || "").trim();
-    if (!nombre) {
-      mostrarErrorFormulario("El nombre del paciente es obligatorio.");
-      if (campoNombre) {
-        campoNombre.setAttribute("aria-invalid", "true");
-        campoNombre.focus();
+    const reportarError = (selector, mensaje) => {
+      mostrarErrorFormulario(mensaje);
+      const campo = form.querySelector(selector);
+      if (campo) {
+        campo.setAttribute("aria-invalid", "true");
+        campo.focus();
+        campo.scrollIntoView({ block: "center" });
       }
+    };
+
+    const datosForm = new FormData(form);
+    const vNombre = validarNombre(datosForm.get("nombre"));
+    if (!vNombre.valido) {
+      reportarError("#pac-nombre", vNombre.error);
       return;
     }
 
@@ -129,15 +152,27 @@ function registrarEventosDelegados() {
       return;
     }
 
-    const tarifaTexto = String(datosForm.get("tarifa") || "").trim();
-    const tarifaNumero = tarifaTexto === "" ? 0 : Number(tarifaTexto);
-    if (!Number.isFinite(tarifaNumero) || tarifaNumero < 0) {
-      mostrarErrorFormulario("La tarifa debe ser un número mayor o igual a 0.");
-      if (campoTarifa) {
-        campoTarifa.setAttribute("aria-invalid", "true");
-        campoTarifa.focus();
-        campoTarifa.scrollIntoView({ block: "center" });
-      }
+    const vTelefono = validarTelefonoCO(datosForm.get("telefono"));
+    if (!vTelefono.valido) {
+      reportarError("#pac-telefono", vTelefono.error);
+      return;
+    }
+
+    const vZona = validarBarrio(datosForm.get("zona"));
+    if (!vZona.valido) {
+      reportarError("#pac-zona", vZona.error);
+      return;
+    }
+
+    const vDireccion = validarDireccionCO(datosForm.get("direccion"));
+    if (!vDireccion.valido) {
+      reportarError("#pac-direccion", vDireccion.error);
+      return;
+    }
+
+    const vTarifa = validarTarifa(datosForm.get("tarifa"), "La tarifa");
+    if (!vTarifa.valido) {
+      reportarError("#pac-tarifa", vTarifa.error);
       return;
     }
 
@@ -146,22 +181,51 @@ function registrarEventosDelegados() {
       .map((d) => Number(d))
       .filter((n) => Number.isInteger(n) && n >= 0 && n <= 6);
 
+    const horaFijaCruda = String(datosForm.get("horaFija") || "").trim();
+    const vHora = validarHoraLaboral(horaFijaCruda, { requerida: diasFijos.length > 0 });
+    if (!vHora.valido) {
+      reportarError("#pac-hora-fija", vHora.error);
+      return;
+    }
+    if (vHora.valor && diasFijos.length === 0) {
+      mostrarErrorFormulario("Si defines una hora habitual, selecciona al menos un día.");
+      return;
+    }
+
+    const vDiagnostico = validarTextoOpcional(datosForm.get("diagnostico"), {
+      etiqueta: "El diagnóstico",
+      max: 400,
+    });
+    if (!vDiagnostico.valido) {
+      reportarError("#pac-diagnostico", vDiagnostico.error);
+      return;
+    }
+
+    const vObjetivo = validarTextoOpcional(datosForm.get("objetivo"), {
+      etiqueta: "El objetivo",
+      max: 400,
+    });
+    if (!vObjetivo.valido) {
+      reportarError("#pac-objetivo", vObjetivo.error);
+      return;
+    }
+
     const paciente = crearPaciente({
       ...(existente || {}),
       id: existente ? existente.id : undefined,
       creadoEn: existente ? existente.creadoEn : undefined,
-      nombre,
-      telefono: String(datosForm.get("telefono") || ""),
-      zona: String(datosForm.get("zona") || ""),
-      direccion: String(datosForm.get("direccion") || ""),
-      diagnostico: String(datosForm.get("diagnostico") || ""),
-      objetivo: String(datosForm.get("objetivo") || ""),
-      tarifa: Math.round(tarifaNumero),
+      nombre: vNombre.valor,
+      telefono: vTelefono.valor,
+      zona: vZona.valor,
+      direccion: vDireccion.valor,
+      diagnostico: vDiagnostico.valor,
+      objetivo: vObjetivo.valor,
+      tarifa: vTarifa.valor,
       servicio: String(datosForm.get("servicio") || ""),
       estado: String(datosForm.get("estado") || "activo"),
       modalidadCobro: String(datosForm.get("modalidadCobro") || "sesion"),
       diasFijos,
-      horaFija: String(datosForm.get("horaFija") || ""),
+      horaFija: vHora.valor,
     });
 
     const guardado = guardar("pacientes", paciente);

@@ -10,6 +10,12 @@ import {
 import { formatearHora12h } from "../../utils/dates.js";
 import { escapar } from "../../utils/dom.js";
 import { formatearCOP, normalizarTexto } from "../../utils/format.js";
+import {
+  BARRIOS_BARRANQUILLA,
+  HORA_MAX_LABORAL,
+  HORA_MIN_LABORAL,
+  MAX_TARIFA,
+} from "../../utils/validate.js";
 import { htmlBloqueEvoluciones } from "../evoluciones/index.js";
 import { htmlBloqueValoraciones } from "../valoraciones/index.js";
 
@@ -307,8 +313,10 @@ export function htmlFormularioPaciente(paciente, error = "") {
             name="telefono"
             class="form-input"
             type="tel"
+            inputmode="tel"
+            maxlength="16"
             value="${escapar(valores.telefono)}"
-            placeholder="Ej. 300 123 4567"
+            placeholder="Ej. 3001234567"
             autocomplete="tel"
           >
         </div>
@@ -320,9 +328,14 @@ export function htmlFormularioPaciente(paciente, error = "") {
             name="zona"
             class="form-input"
             type="text"
+            list="barrios-baq"
+            maxlength="60"
             value="${escapar(valores.zona)}"
-            placeholder="Ej. El Prado"
+            placeholder="Ej. El Prado o Puerto Colombia"
           >
+          <datalist id="barrios-baq">
+            ${BARRIOS_BARRANQUILLA.map((b) => `<option value="${escapar(b)}"></option>`).join("")}
+          </datalist>
         </div>
 
         <div class="form-group">
@@ -332,8 +345,9 @@ export function htmlFormularioPaciente(paciente, error = "") {
             name="direccion"
             class="form-input"
             type="text"
+            maxlength="120"
             value="${escapar(valores.direccion)}"
-            placeholder="Dirección de atención a domicilio"
+            placeholder="Ej. Calle 50 #22-52"
             autocomplete="street-address"
           >
         </div>
@@ -367,10 +381,11 @@ export function htmlFormularioPaciente(paciente, error = "") {
             class="form-input"
             type="number"
             min="0"
+            max="${MAX_TARIFA}"
             step="1"
             inputmode="numeric"
             value="${escapar(tarifaValor)}"
-            placeholder="Ej. 80000 (sin puntos)"
+            placeholder="Ej. 80000 (0 si es gratis)"
           >
           <span class="view-subtitle">${escapar(ayudaTarifa)}</span>
         </div>
@@ -383,12 +398,14 @@ export function htmlFormularioPaciente(paciente, error = "") {
         </div>
 
         <div class="form-group">
-          <label class="form-label" for="pac-hora-fija">Hora habitual</label>
+          <label class="form-label" for="pac-hora-fija">Hora habitual (5:00 a. m. a 7:00 p. m.)</label>
           <input
             id="pac-hora-fija"
             name="horaFija"
             class="form-input"
             type="time"
+            min="${HORA_MIN_LABORAL}"
+            max="${HORA_MAX_LABORAL}"
             value="${escapar(valores.horaFija || "")}"
           >
         </div>
