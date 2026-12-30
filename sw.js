@@ -1,6 +1,6 @@
 /* Service Worker de KineGo: guarda los archivos en caché para abrir offline y se actualiza cuando hay red. */
 
-const NOMBRE_CACHE = "kinego-v3";
+const NOMBRE_CACHE = "kinego-v4";
 
 const ARCHIVOS_APP = [
   "./",

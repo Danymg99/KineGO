@@ -14,8 +14,7 @@ import {
 import { escapar } from "../../utils/dom.js";
 import { formatearCOP } from "../../utils/format.js";
 import {
-  HORA_MAX_LABORAL,
-  HORA_MIN_LABORAL,
+  HORAS_LABORALES,
   MAX_TARIFA,
   validarFecha,
   validarHoraLaboral,
@@ -419,8 +418,14 @@ function htmlFormularioCita(cita = null, origenFijoFecha = "") {
         </div>
 
         <div class="form-group">
-          <label class="form-label" for="cita-hora">Hora (5:00 a. m. a 7:00 p. m.) <span aria-hidden="true">*</span></label>
-          <input id="cita-hora" name="hora" class="form-input" type="time" min="${HORA_MIN_LABORAL}" max="${HORA_MAX_LABORAL}" value="${escapar(valores.hora)}" required>
+          <label class="form-label" for="cita-hora">Hora (cada 30 min, 5:00 a. m. a 7:00 p. m.) <span aria-hidden="true">*</span></label>
+          <select id="cita-hora" name="hora" class="form-select" required>
+            <option value=""${!valores.hora ? " selected" : ""}>Selecciona una hora</option>
+            ${HORAS_LABORALES.map(
+              (h) =>
+                `<option value="${escapar(h.valor)}"${valores.hora === h.valor ? " selected" : ""}>${escapar(h.etiqueta)}</option>`
+            ).join("")}
+          </select>
         </div>
 
         <div class="form-group">

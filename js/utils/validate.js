@@ -62,6 +62,7 @@ export const BARRIOS_BARRANQUILLA = [
   "Salgar",
   "San Felipe",
   "San Francisco",
+  "San Isidro",
   "San José",
   "San Roque",
   "San Salvador",
@@ -79,9 +80,32 @@ const REGEX_TIENE_LETRA = /[a-zA-ZáéíóúüñÁÉÍÓÚÜÑ]/;
 const REGEX_TIENE_ALFANUM = /[a-zA-Z0-9áéíóúüñÁÉÍÓÚÜÑ]/;
 const REGEX_NOMBRE_VALIDO = /^[a-zA-Z0-9áéíóúüñÁÉÍÓÚÜÑ\s.'-]+$/;
 const REGEX_DIRECCION_CO =
-  /^(?:calle|cll?|carrera|cra?|kra?|diagonal|dg|transversal|tv|avenida|av|v[ií]a)\s+\d+[a-z]?(?:\s*(?:bis|sur|norte|este|oeste))?\s*#\s*\d+[a-z]?\s*-\s*\d+/i;
+  /^(?:calle|cll?|carrera|cra?|kra?|diagonal|dg|transversal|tv|avenida|av|v[ií]a)\s+(\d+)[a-z]?(?:\s*(?:bis|sur|norte|este|oeste))?\s*#\s*(\d+)[a-z]?\s*-\s*(\d+)/i;
 const REGEX_FECHA = /^(\d{4})-(\d{2})-(\d{2})$/;
 const REGEX_HORA = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+/* Prefijos reales de operadores celulares en Colombia (Claro, Tigo, Movistar, WOM, Virgin, ETB, etc.). */
+const PREFIJOS_CO = new Set([
+  "300", "301", "302", "303", "304", "305",
+  "310", "311", "312", "313", "314", "315", "316", "317", "318", "319",
+  "320", "321", "322", "323", "324",
+  "350", "351",
+]);
+
+/* Lista exacta de horarios laborales cada 30 minutos (5:00 a. m. a 7:00 p. m.). */
+export const HORAS_LABORALES = (() => {
+  const lista = [];
+  for (let h = 5; h <= 19; h += 1) {
+    const hh = String(h).padStart(2, "0");
+    const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h;
+    const sufijo = h < 12 ? "a. m." : "p. m.";
+    lista.push({ valor: `${hh}:00`, etiqueta: `${h12}:00 ${sufijo}` });
+    if (h < 19) {
+      lista.push({ valor: `${hh}:30`, etiqueta: `${h12}:30 ${sufijo}` });
+    }
+  }
+  return lista;
+})();
 
 function contarLetras(texto) {
   const coincidencias = String(texto || "").match(/[a-zA-ZáéíóúüñÁÉÍÓÚÜÑ]/g);
@@ -137,10 +161,18 @@ export function validarTelefonoCO(valor) {
   if (digitos.length === 12 && digitos.startsWith("57")) {
     digitos = digitos.slice(2);
   }
-  if (!/^3\d{9}$/.test(digitos)) {
+  const prefijo = digitos.slice(0, 3);
+  if (!/^3\d{9}$/.test(digitos) || !PREFIJOS_CO.has(prefijo)) {
     return {
       valido: false,
-      error: "Ingresa un celular de Colombia válido de 10 dígitos que empiece por 3 (ej. 3001234567).",
+      error:
+        "Prefijo no válido en Colombia. Usa un celular real (300–305, 310–319, 320–324 o 350–351).",
+    };
+  }
+  if (/(\d)\1{6,}$/.test(digitos) || digitos === "3123456789" || digitos === "3012345678") {
+    return {
+      valido: false,
+      error: "Ese número parece repetido o de prueba. Ingresa un celular real.",
     };
   }
   return { valido: true, valor: limpio };
@@ -177,10 +209,21 @@ export function validarDireccionCO(valor) {
   if (limpio.length > 120) {
     return { valido: false, error: "La dirección no puede superar 120 caracteres." };
   }
-  if (!REGEX_DIRECCION_CO.test(limpio)) {
+  const matchDir = limpio.match(REGEX_DIRECCION_CO);
+  if (!matchDir) {
     return {
       valido: false,
       error: "Usa formato de dirección válido (ej. Calle 50 #22-52 o Carrera 22 #50-20).",
+    };
+  }
+  const via = Number(matchDir[1]);
+  const cruce = Number(matchDir[2]);
+  const placa = Number(matchDir[3]);
+  if (via < 1 || via > 200 || cruce < 1 || cruce > 200 || placa < 1 || placa > 999) {
+    return {
+      valido: false,
+      error:
+        "Números de dirección fuera de rango real (vía y cruce 1–200, placa 1–999). Ej. Calle 50 #22-52.",
     };
   }
   return { valido: true, valor: limpio };
@@ -285,6 +328,13 @@ export function validarHoraLaboral(horaStr, { requerida = false } = {}) {
     return {
       valido: false,
       error: "El horario laboral permitido es de 5:00 a. m. a 7:00 p. m.",
+    };
+  }
+  const minutos = limpio.slice(3, 5);
+  if (minutos !== "00" && minutos !== "30") {
+    return {
+      valido: false,
+      error: "Solo se permiten horas en punto o y media (ej. 5:00, 5:30, 6:00, 6:30).",
     };
   }
   return { valido: true, valor: limpio };

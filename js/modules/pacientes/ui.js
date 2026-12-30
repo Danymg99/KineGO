@@ -12,8 +12,7 @@ import { escapar } from "../../utils/dom.js";
 import { formatearCOP, normalizarTexto } from "../../utils/format.js";
 import {
   BARRIOS_BARRANQUILLA,
-  HORA_MAX_LABORAL,
-  HORA_MIN_LABORAL,
+  HORAS_LABORALES,
   MAX_TARIFA,
 } from "../../utils/validate.js";
 import { htmlBloqueEvoluciones } from "../evoluciones/index.js";
@@ -398,16 +397,14 @@ export function htmlFormularioPaciente(paciente, error = "") {
         </div>
 
         <div class="form-group">
-          <label class="form-label" for="pac-hora-fija">Hora habitual (5:00 a. m. a 7:00 p. m.)</label>
-          <input
-            id="pac-hora-fija"
-            name="horaFija"
-            class="form-input"
-            type="time"
-            min="${HORA_MIN_LABORAL}"
-            max="${HORA_MAX_LABORAL}"
-            value="${escapar(valores.horaFija || "")}"
-          >
+          <label class="form-label" for="pac-hora-fija">Hora habitual (cada 30 min, 5:00 a. m. a 7:00 p. m.)</label>
+          <select id="pac-hora-fija" name="horaFija" class="form-select">
+            <option value=""${!valores.horaFija ? " selected" : ""}>Sin hora habitual</option>
+            ${HORAS_LABORALES.map(
+              (h) =>
+                `<option value="${escapar(h.valor)}"${valores.horaFija === h.valor ? " selected" : ""}>${escapar(h.etiqueta)}</option>`
+            ).join("")}
+          </select>
         </div>
 
         <div class="form-group">
